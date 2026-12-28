@@ -218,7 +218,7 @@ class BarbeariaPage extends StatelessWidget {
                     ),
                   const SecaoTitulo('Equipe'),
                   SizedBox(
-                    height: 148,
+                    height: 164,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: equipe.length,

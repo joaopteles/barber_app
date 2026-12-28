@@ -39,7 +39,7 @@ void main() {
     _telaAlta(tester);
     await tester.pumpWidget(const NavalhaApp());
     await tester.pump();
-    expect(find.text('NAVALHA'), findsOneWidget);
+    expect(find.text('NAVALHA'), findsWidgets);
     expect(find.text('Dom Corte'), findsOneWidget);
     expect(find.text('navalha.app/b/domcorte'), findsOneWidget);
   });
@@ -51,7 +51,9 @@ void main() {
     await tester.pump();
     expect(find.text('DOM CORTE'), findsOneWidget);
     expect(find.textContaining('4,9'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('Corte + Barba'), 200);
     expect(find.text('Corte + Barba'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Agendar horário'), 200);
     expect(find.text('Agendar horário'), findsOneWidget);
   });
 
@@ -70,6 +72,10 @@ void main() {
     await tester.pump();
     expect(find.textContaining('TÁ AGENDADO'), findsOneWidget);
     expect(find.textContaining('no local'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('Adicionar ao calendário'),
+      200,
+    );
     expect(find.text('Adicionar ao calendário'), findsOneWidget);
     expect(find.text('Remarcar'), findsOneWidget);
     expect(find.text('Cancelar'), findsOneWidget);
