@@ -279,7 +279,7 @@ class _MeuLink extends StatelessWidget {
         .agendamentos(barbearia.id)
         .where((a) => a.status == StatusAgendamento.confirmado)
         .length;
-    final link = 'https://${barbearia.linkPublico}';
+    final link = barbearia.linkPublico;
 
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),

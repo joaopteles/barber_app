@@ -41,7 +41,7 @@ void main() {
     await tester.pump();
     expect(find.text('NAVALHA'), findsWidgets);
     expect(find.text('Dom Corte'), findsOneWidget);
-    expect(find.text('navalha.app/b/domcorte'), findsOneWidget);
+    expect(find.text('https://joaopteles.github.io/barber_app/#/b/domcorte'), findsOneWidget);
   });
 
   testWidgets('página da barbearia pelo slug tem identidade e serviços',
@@ -107,7 +107,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Meu link'));
     await tester.pump();
-    expect(find.text('navalha.app/b/domcorte'), findsOneWidget);
+    expect(find.text('https://joaopteles.github.io/barber_app/#/b/domcorte'), findsOneWidget);
     expect(find.text('Copiar link'), findsOneWidget);
   });
 }

@@ -20,7 +20,7 @@ void main() {
       expect(volta.nome, 'Dom Corte');
       expect(volta.slug, 'domcorte');
       expect(volta.nota, 4.9);
-      expect(volta.linkPublico, 'navalha.app/b/domcorte');
+      expect(volta.linkPublico, 'https://joaopteles.github.io/barber_app/#/b/domcorte');
     });
 
     test('barbeiro com jornada vai e volta', () {

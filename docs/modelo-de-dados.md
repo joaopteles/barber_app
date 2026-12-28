@@ -44,7 +44,7 @@ Perfil de quem fez login (dono, barbeiro ou cliente cadastrado).
 | `endereco` | string | Texto livre no MVP |
 | `telefone` | string | |
 | `donoId` | string | `uid` do dono |
-| `slug` | string | Para o link compartilhável (ex.: `navalha.app/b/barbearia-do-ze`). Único |
+| `slug` | string | Para o link compartilhável (ex.: `https://joaopteles.github.io/barber_app/#/b/barbearia-do-ze`; domínio próprio é placeholder futuro — `navalha.app` é de outra empresa, não usar). Único |
 | `antecedenciaCancelamentoMin` | int | Antecedência mínima p/ cliente cancelar/remarcar, configurável pelo dono. Ex.: `120` = 2h |
 | `ativa` | bool | Espelho rápido do status da assinatura para bloquear uso |
 | `criadoEm` / `atualizadoEm` | Timestamp | |

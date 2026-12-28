@@ -11,6 +11,23 @@ enum StatusAgendamento { confirmado, cancelado, concluido, falta }
 
 enum StatusAssinatura { teste, ativa, inadimplente }
 
+/// URL pública de produção (GitHub Pages), usada como fallback
+/// fora da web. Quando houver domínio próprio, trocar aqui.
+const String urlProducao = 'https://joaopteles.github.io/barber_app/';
+
+/// Monta o link compartilhável da barbearia a partir da [base]
+/// atual do app (na web, `Uri.base`), preservando o caminho de
+/// publicação (ex.: `/barber_app/` no GitHub Pages) e usando a
+/// rota hash `#/b/<slug>`. Sem base http(s) válida, usa produção.
+String montarLinkPublico(String slug, {Uri? base}) {
+  final b = base ?? Uri.base;
+  if ((b.scheme == 'http' || b.scheme == 'https') && b.host.isNotEmpty) {
+    final caminho = b.path.endsWith('/') ? b.path : '${b.path}/';
+    return '${b.scheme}://${b.authority}$caminho#/b/$slug';
+  }
+  return '$urlProducao#/b/$slug';
+}
+
 class Barbearia {
   const Barbearia({
     required this.id,
@@ -33,7 +50,9 @@ class Barbearia {
   final String bairro;
   final String cidade;
 
-  /// Identificador do link público: `navalha.app/b/<slug>`.
+  /// Identificador do link público: `<origem-do-app>/#/b/<slug>`.
+  /// (Domínio próprio ainda é placeholder futuro; `navalha.app`
+  /// pertence a outra empresa e não deve ser usado.)
   final String slug;
   final String endereco;
   final String descricao;
@@ -49,7 +68,10 @@ class Barbearia {
   bool get assinaturaLiberada =>
       statusAssinatura != StatusAssinatura.inadimplente;
 
-  String get linkPublico => 'navalha.app/b/${slug.isEmpty ? id : slug}';
+  /// URL real e compartilhável da página da barbearia no ambiente
+  /// atual (produção, QA ou local). Fora da web, cai para produção.
+  String get linkPublico =>
+      montarLinkPublico(slug.isEmpty ? id : slug, base: Uri.base);
 
   Barbearia copyWith({
     int? antecedenciaCancelamentoHoras,
