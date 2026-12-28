@@ -2,9 +2,18 @@
 
 Dois ambientes: **QA** (teste, dados descartáveis) e **produção** (barbearias reais). A seleção é por `--dart-define`, sem arquivo de configuração commitado com chave.
 
+## URLs públicas (GitHub Pages)
+
+| Ambiente | URL | Branch | Firebase |
+|---|---|---|---|
+| **Produção** | https://joaopteles.github.io/barber_app/ | `main` | `navalha-prod-485b0` |
+| **QA** | https://joaopteles.github.io/barber_app/qa/ | `main` (publicado junto) | `navalha-qa` |
+
+Os dois vivem no mesmo GitHub Pages: produção na raiz e QA na subpasta `/qa/` (build com `--base-href "/barber_app/qa/"` e `--dart-define=ENVIRONMENT=qa`). O deploy da `main` monta os dois builds e publica juntos, então o QA da URL reflete o código da `main`. Push na `develop` continua rodando testes e gerando o artifact `navalha-web-qa`, sem deploy, para nunca sobrescrever produção.
+
 > **Estado atual (28/12/2026): Firebase criado e plugado.** Projetos `navalha-qa` (QA) e `navalha-prod-485b0` (produção; `navalha-prod` já estava em uso), plano Spark, Auth e-mail/senha + Google e Firestore `southamerica-east1` ativados nos dois. Configs web ficam em `lib/core/env.dart` por ambiente (apiKey web identifica o projeto, não é segredo; dá para sobrescrever por `--dart-define`). `AuthRepositoryFirebase` e `RepositorioFirestore` são as implementações reais; fake/seed só entram se a inicialização falhar.
 >
-> **⚠️ Passo pendente: publicar `firestore.rules` nos dois projetos** (console → Firestore Database → Regras → colar o arquivo da raiz do repo → Publicar). O Firestore foi criado em modo produção, que nega tudo: sem publicar as regras, o Auth funciona, mas os dados caem para demonstração e a home mostra o aviso "Modo demonstração". Na primeira carga com regras publicadas e banco vazio, o app semeia a Dom Corte demo.
+> **Regras publicadas (28/12/2026):** `firestore.rules` já foi publicada nos dois projetos. Na primeira carga com banco vazio, o app semeia a Dom Corte demo. Se as regras forem alteradas no repo, republicar nos dois projetos pelo console.
 
 ## Como o app escolhe o ambiente
 
@@ -72,10 +81,13 @@ Quando formos para as lojas, cada projeto ganha também os apps Android/iOS regi
 
 ## CI/CD
 
-- GitHub Actions roda análise + testes a cada push/PR.
-- Build web de **QA** publicado no GitHub Pages a partir da branch principal.
-- Produção só com tag/release ou acionamento manual do workflow — nunca automático a cada push.
-- As defines de cada ambiente vêm de **secrets/variables do GitHub Actions** (`QA_FIREBASE_API_KEY` etc.), injetadas no comando de build. Nada de chave em arquivo do repo.
+Workflow `.github/workflows/deploy.yml` ("CI/CD Navalha"), Flutter 3.38.5:
+
+- Push em `main` ou `develop`: `flutter analyze --no-fatal-infos` + `flutter test` (job `testar`); se falhar, nada publica.
+- Push na **`main`**: build de produção (`ENVIRONMENT=prod`, base-href `/barber_app/`) + build de QA (`ENVIRONMENT=qa`, base-href `/barber_app/qa/`), montados num site só (prod na raiz, QA em `qa/`) e publicados no GitHub Pages. URLs na tabela acima.
+- Push na **`develop`**: testes + build QA como artifact `navalha-web-qa`, **sem deploy** — QA da URL só atualiza junto com o deploy da `main`, para um push de teste nunca derrubar produção.
+- APK debug como artifact `navalha-apk-debug`, com o ambiente da branch.
+- As configs web do Firebase de cada ambiente ficam em `lib/core/env.dart` (apiKey web não é segredo) e podem ser sobrescritas por `--dart-define`.
 
 ## Regras práticas
 
