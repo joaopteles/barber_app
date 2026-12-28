@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import 'tokens.dart';
@@ -76,15 +78,23 @@ class FotoNavalha extends StatelessWidget {
     );
     final filho = (url == null || url!.isEmpty)
         ? fallback
-        : Image.network(
-            url!,
-            height: altura,
-            width: largura,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => fallback,
-            loadingBuilder: (_, child, progresso) =>
-                progresso == null ? child : fallback,
-          );
+        : url!.startsWith('data:image')
+            ? Image.memory(
+                base64Decode(url!.split(',').last),
+                height: altura,
+                width: largura,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => fallback,
+              )
+            : Image.network(
+                url!,
+                height: altura,
+                width: largura,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => fallback,
+                loadingBuilder: (_, child, progresso) =>
+                    progresso == null ? child : fallback,
+              );
     if (raio == 0) return filho;
     return ClipRRect(
       borderRadius: BorderRadius.circular(raio),
@@ -233,7 +243,7 @@ class NotaEstrela extends StatelessWidget {
 
 /// Centraliza o conteúdo em telas largas (web) com largura de app.
 class ConteudoCentral extends StatelessWidget {
-  const ConteudoCentral({super.key, required this.child, this.largura = 560});
+  const ConteudoCentral({super.key, required this.child, this.largura = 1040});
   final Widget child;
   final double largura;
 
@@ -330,6 +340,120 @@ class SeloArea extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Modal padrão do Navalha: conteúdo, botão principal em destaque
+/// (largura total) e, logo abaixo, Voltar centralizado com área
+/// de toque confortável. Usar em TODOS os modais do app.
+class ModalNavalha extends StatelessWidget {
+  const ModalNavalha({
+    super.key,
+    required this.titulo,
+    required this.conteudo,
+    required this.rotuloPrincipal,
+    required this.onPrincipal,
+    this.rotuloVoltar = 'Voltar',
+    this.principalPerigoso = false,
+  });
+
+  final String titulo;
+  final Widget conteudo;
+  final String rotuloPrincipal;
+  final VoidCallback? onPrincipal;
+  final String rotuloVoltar;
+  final bool principalPerigoso;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(titulo),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(child: conteudo),
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+      actions: [
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton(
+              style: principalPerigoso
+                  ? FilledButton.styleFrom(
+                      backgroundColor: AppColors.erro,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(52),
+                    )
+                  : FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+              onPressed: onPrincipal,
+              child: Text(
+                rotuloPrincipal,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(160, 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 32,
+                    vertical: 14,
+                  ),
+                ),
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(
+                  rotuloVoltar,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Grade responsiva simples: 1 coluna no celular, 2+ em telas
+/// largas, para a web não parecer tela de celular esticada.
+class GradeResponsiva extends StatelessWidget {
+  const GradeResponsiva(
+      {super.key, required this.filhos, this.minLargura = 320});
+
+  final List<Widget> filhos;
+  final double minLargura;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final colunas = c.maxWidth >= minLargura * 2 + 16 ? 2 : 1;
+        if (colunas == 1) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: filhos,
+          );
+        }
+        final largura = (c.maxWidth - 16) / 2;
+        return Wrap(
+          spacing: 16,
+          runSpacing: 0,
+          children: [
+            for (final f in filhos) SizedBox(width: largura, child: f),
+          ],
+        );
+      },
     );
   }
 }

@@ -116,6 +116,93 @@ void main() {
     expect(find.text('DOM CORTE'), findsOneWidget);
   });
 
+  testWidgets('gestão: novo serviço pede nome, preço e duração juntos',
+      (tester) async {
+    _telaAlta(tester);
+    await tester.pumpWidget(_app(const GestaoPage()));
+    await tester.pump();
+    await tester.tap(find.text('Gestão'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Adicionar serviço'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Adicionar serviço'));
+    await tester.pumpAndSettle();
+    expect(find.text('Novo serviço'), findsOneWidget);
+    expect(find.text('Nome do serviço'), findsOneWidget);
+    expect(find.text('Preço (R\$)'), findsOneWidget);
+    expect(find.text('Duração (min)'), findsOneWidget);
+    expect(find.text('Salvar serviço'), findsOneWidget);
+    expect(find.text('Voltar'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nome do serviço'),
+      'Sobrancelha',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Preço (R\$)'),
+      '20,00',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Duração (min)'),
+      '15',
+    );
+    await tester.tap(find.text('Salvar serviço'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sobrancelha'), findsOneWidget);
+    expect(find.textContaining('15 min'), findsWidgets);
+  });
+
+  testWidgets('gestão: excluir serviço pede confirmação com aviso',
+      (tester) async {
+    _telaAlta(tester);
+    await tester.pumpWidget(_app(const GestaoPage()));
+    await tester.pump();
+    await tester.tap(find.text('Gestão'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('Excluir Corte'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byTooltip('Excluir Corte'));
+    await tester.pumpAndSettle();
+    expect(find.text('Excluir serviço'), findsOneWidget);
+    expect(find.textContaining('agendamento'), findsWidgets);
+    expect(find.text('Excluir'), findsOneWidget);
+    expect(find.text('Voltar'), findsOneWidget);
+    await tester.tap(find.text('Voltar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Corte'), findsWidgets);
+  });
+
+  testWidgets('gestão: editar barbeiro oferece foto com preview',
+      (tester) async {
+    _telaAlta(tester);
+    await tester.pumpWidget(_app(const GestaoPage()));
+    await tester.pump();
+    await tester.tap(find.text('Gestão'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rafael Souza'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editar barbeiro'), findsOneWidget);
+    expect(find.text('Escolher foto'), findsOneWidget);
+    expect(find.text('Ou cole a URL da foto'), findsOneWidget);
+    expect(find.text('Salvar barbeiro'), findsOneWidget);
+  });
+
+  testWidgets('viewport larga: home usa grade sem overflow', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const NavalhaApp());
+    await tester.pump();
+    expect(find.text('SOU CLIENTE'), findsOneWidget);
+    expect(find.text('SOU BARBEARIA'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('aba Meu link mostra o link público e copiar', (tester) async {
     _telaAlta(tester);
     await tester.pumpWidget(_app(const GestaoPage()));

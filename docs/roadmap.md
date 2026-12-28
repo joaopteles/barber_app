@@ -108,6 +108,24 @@ Cada pessoa usa o **próprio Muse** conectado ao Navalha — ninguém entra no M
 
 **Aceite:** Muse do cliente só enxerga os agendamentos dele; Muse do dono só enxerga a barbearia dele; agendamento feito por conversa ocupa o horário igual ao do app (mesma regra de conflito e de cancelamento). Depende da feature 9 (Firebase Auth + Firestore) e vira diferencial de venda da assinatura.
 
+### 17. Check-in, serviço extra e histórico (balanceamento)
+Registrado a pedido do João em 28/12/2026, **não implementar agora**:
+
+- **Check-in/conclusão**: barbeiro marca se o cliente compareceu ou faltou
+  ao fim do atendimento.
+- **Serviço extra na hora**: registrar serviço adicional realizado durante
+  o atendimento (ex.: cliente pediu barba além do corte agendado),
+  somando no valor/comissão.
+- **Histórico por cliente**: serviços feitos, barbeiros que atenderam,
+  frequência/recorrência e faltas.
+- **Histórico por barbeiro**: quantos clientes atendeu, quais serviços,
+  faturamento e recorrência, para balancear a agenda entre a equipe e
+  oferecer atendimento mais especializado.
+
+**Aceite:** concluir/faltar muda o status e alimenta os históricos;
+serviço extra entra no total do dia e na comissão; dono vê, por barbeiro
+e por cliente, atendimentos, serviços e recorrência num período.
+
 ## Fora do roadmap
 
 Estoque, comanda/PDV, fiscal, clube de assinatura do cliente, marketplace e white-label nas lojas — ver [benchmark.md](benchmark.md).

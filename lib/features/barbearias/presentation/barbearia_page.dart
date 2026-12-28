@@ -182,51 +182,53 @@ class BarbeariaPage extends StatelessWidget {
                       ),
                     ),
                   const SecaoTitulo('Serviços'),
-                  for (final s in servicos)
-                    Card(
-                      child: ListTile(
-                        title: Text(
-                          s.nome,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text(
-                          '${s.duracaoMinutos} min'
-                          '${s.descricao.isEmpty ? '' : ' · ${s.descricao}'}',
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              formatarPreco(s.preco),
-                              style: const TextStyle(
-                                color: AppColors.ambar,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
+                  GradeResponsiva(filhos: [
+                    for (final s in servicos)
+                      Card(
+                        child: ListTile(
+                          title: Text(
+                            s.nome,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            '${s.duracaoMinutos} min'
+                            '${s.descricao.isEmpty ? '' : ' · ${s.descricao}'}',
+                          ),
+                          trailing: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                formatarPreco(s.preco),
+                                style: const TextStyle(
+                                  color: AppColors.ambar,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16,
+                                ),
                               ),
-                            ),
-                            const Text(
-                              'Agendar',
-                              style: TextStyle(
-                                color: AppColors.dourado,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
+                              const Text(
+                                'Agendar',
+                                style: TextStyle(
+                                  color: AppColors.dourado,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        onTap: barbearia.assinaturaLiberada
-                            ? () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => AgendarPage(
-                                      barbeariaId: barbearia.id,
-                                      servicoInicialId: s.id,
+                            ],
+                          ),
+                          onTap: barbearia.assinaturaLiberada
+                              ? () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => AgendarPage(
+                                        barbeariaId: barbearia.id,
+                                        servicoInicialId: s.id,
+                                      ),
                                     ),
-                                  ),
-                                )
-                            : null,
+                                  )
+                              : null,
+                        ),
                       ),
-                    ),
+                  ]),
                   const SecaoTitulo('Equipe'),
                   SizedBox(
                     height: 164,

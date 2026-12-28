@@ -22,7 +22,11 @@ abstract class Repositorio {
   });
 
   void cancelarAgendamento(String agendamentoId);
-  Barbeiro adicionarBarbeiro(String barbeariaId, String nome);
+  Barbeiro adicionarBarbeiro(String barbeariaId, String nome,
+      {String? fotoUrl});
+  Barbeiro salvarBarbeiro(Barbeiro barbeiro);
+  void excluirBarbeiro(String barbeiroId);
+  void excluirServico(String servicoId);
   Servico salvarServico(Servico servico);
   void atualizarBarbearia(Barbearia barbearia);
 
@@ -44,8 +48,18 @@ Map<int, List<(int, int)>> jornadaPadrao() {
 
 String _slugificar(String nome) {
   const acentos = {
-    'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'é': 'e', 'ê': 'e',
-    'í': 'i', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ú': 'u', 'ç': 'c',
+    'á': 'a',
+    'à': 'a',
+    'â': 'a',
+    'ã': 'a',
+    'é': 'e',
+    'ê': 'e',
+    'í': 'i',
+    'ó': 'o',
+    'ô': 'o',
+    'õ': 'o',
+    'ú': 'u',
+    'ç': 'c',
   };
   var s = nome.toLowerCase();
   acentos.forEach((k, v) => s = s.replaceAll(k, v));
@@ -114,16 +128,13 @@ class RepositorioSeed implements Repositorio {
       bairro: 'Centro',
       cidade: 'Juatuba',
       endereco: 'Rua das Palmeiras, 123 · Centro, Juatuba',
-      descricao:
-          'Barbearia clássica com navalha quente, cerveja gelada e '
+      descricao: 'Barbearia clássica com navalha quente, cerveja gelada e '
           'horário garantido. Chegue 5 min antes e relaxe.',
       nota: 4.9,
       avaliacoes: 312,
-      capaUrl:
-          'https://images.unsplash.com/photo-1585747860715-2ba37e788b70'
+      capaUrl: 'https://images.unsplash.com/photo-1585747860715-2ba37e788b70'
           '?auto=format&fit=crop&w=1400&q=80',
-      fotoUrl:
-          'https://images.unsplash.com/photo-1503951914875-452162b0f3f1'
+      fotoUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1'
           '?auto=format&fit=crop&w=400&q=80',
     ),
     const Barbearia(
@@ -136,11 +147,9 @@ class RepositorioSeed implements Repositorio {
       descricao: 'Cortes modernos, degradê e barba desenhada.',
       nota: 4.8,
       avaliacoes: 187,
-      capaUrl:
-          'https://images.unsplash.com/photo-1621605815971-fbc98d665033'
+      capaUrl: 'https://images.unsplash.com/photo-1621605815971-fbc98d665033'
           '?auto=format&fit=crop&w=1400&q=80',
-      fotoUrl:
-          'https://images.unsplash.com/photo-1599351431202-1e0f0137899a'
+      fotoUrl: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a'
           '?auto=format&fit=crop&w=400&q=80',
     ),
   ];
@@ -153,8 +162,7 @@ class RepositorioSeed implements Repositorio {
       papel: Papel.dono,
       nota: 5.0,
       especialidade: 'Navalha e clássicos',
-      fotoUrl:
-          'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d'
+      fotoUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d'
           '?auto=format&fit=crop&w=400&q=80',
       jornada: jornadaPadrao(),
     ),
@@ -164,8 +172,7 @@ class RepositorioSeed implements Repositorio {
       nome: 'Rafael Souza',
       nota: 4.9,
       especialidade: 'Degradê e freestyle',
-      fotoUrl:
-          'https://images.unsplash.com/photo-1500648767791-00dcc994a43e'
+      fotoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e'
           '?auto=format&fit=crop&w=400&q=80',
       jornada: jornadaPadrao(),
     ),
@@ -175,8 +182,7 @@ class RepositorioSeed implements Repositorio {
       nome: 'Thiago Lima',
       nota: 4.8,
       especialidade: 'Barba e pigmentação',
-      fotoUrl:
-          'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e'
+      fotoUrl: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e'
           '?auto=format&fit=crop&w=400&q=80',
       jornada: jornadaPadrao(),
     ),
@@ -187,8 +193,7 @@ class RepositorioSeed implements Repositorio {
       papel: Papel.dono,
       nota: 4.9,
       especialidade: 'Cortes modernos',
-      fotoUrl:
-          'https://images.unsplash.com/photo-1494790108377-be9c29b29330'
+      fotoUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330'
           '?auto=format&fit=crop&w=400&q=80',
       jornada: jornadaPadrao(),
     ),
@@ -294,16 +299,37 @@ class RepositorioSeed implements Repositorio {
   }
 
   @override
-  Barbeiro adicionarBarbeiro(String barbeariaId, String nome) {
+  Barbeiro adicionarBarbeiro(String barbeariaId, String nome,
+      {String? fotoUrl}) {
     final b = Barbeiro(
       id: 'bar${_seq++}',
       barbeariaId: barbeariaId,
       nome: nome,
+      fotoUrl: fotoUrl,
       jornada: jornadaPadrao(),
     );
     _barbeiros.add(b);
     return b;
   }
+
+  @override
+  Barbeiro salvarBarbeiro(Barbeiro barbeiro) {
+    final i = _barbeiros.indexWhere((b) => b.id == barbeiro.id);
+    if (i >= 0) {
+      _barbeiros[i] = barbeiro;
+    } else {
+      _barbeiros.add(barbeiro);
+    }
+    return barbeiro;
+  }
+
+  @override
+  void excluirBarbeiro(String barbeiroId) =>
+      _barbeiros.removeWhere((b) => b.id == barbeiroId);
+
+  @override
+  void excluirServico(String servicoId) =>
+      _servicos.removeWhere((s) => s.id == servicoId);
 
   @override
   Servico salvarServico(Servico servico) {
@@ -338,8 +364,7 @@ class RepositorioSeed implements Repositorio {
       cidade: 'Sua cidade',
       endereco: 'Endereço a configurar na gestão',
       descricao: 'Barbearia recém-criada no Navalha.',
-      capaUrl:
-          'https://images.unsplash.com/photo-1585747860715-2ba37e788b70'
+      capaUrl: 'https://images.unsplash.com/photo-1585747860715-2ba37e788b70'
           '?auto=format&fit=crop&w=1400&q=80',
     );
     _barbearias.add(barbearia);

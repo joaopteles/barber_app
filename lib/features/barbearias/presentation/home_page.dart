@@ -120,38 +120,40 @@ class HomePage extends StatelessWidget {
                         ),
                       const _BotaoInstalar(),
                       const SecaoTitulo('Como você quer entrar?'),
-                      _CartaoPerfil(
-                        icone: Icons.person,
-                        titulo: 'Sou cliente',
-                        subtitulo: 'Quero agendar um horário. Você cai na '
-                            'página da barbearia, escolhe serviço, '
-                            'barbeiro e horário, e paga no local.',
-                        rotuloBotao: 'Agendar na ${demo.nome}',
-                        destaque: false,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => BarbeariaPage(slug: demo.slug),
+                      GradeResponsiva(filhos: [
+                        _CartaoPerfil(
+                          icone: Icons.person,
+                          titulo: 'Sou cliente',
+                          subtitulo: 'Quero agendar um horário. Você cai na '
+                              'página da barbearia, escolhe serviço, '
+                              'barbeiro e horário, e paga no local.',
+                          rotuloBotao: 'Agendar na ${demo.nome}',
+                          destaque: false,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => BarbeariaPage(slug: demo.slug),
+                            ),
                           ),
                         ),
-                      ),
-                      _CartaoPerfil(
-                        icone: Icons.storefront,
-                        titulo: 'Sou barbearia',
-                        subtitulo: 'Quero gerenciar minha agenda, meu link, '
-                            'minha equipe e meus serviços. '
-                            'Plano a partir de R\$ 39,90/mês.',
-                        rotuloBotao: state.logado
-                            ? 'Abrir painel da minha barbearia'
-                            : 'Entrar ou criar conta da barbearia',
-                        destaque: true,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => state.logado
-                                ? const GestaoPage()
-                                : const LoginPage(),
+                        _CartaoPerfil(
+                          icone: Icons.storefront,
+                          titulo: 'Sou barbearia',
+                          subtitulo: 'Quero gerenciar minha agenda, meu link, '
+                              'minha equipe e meus serviços. '
+                              'Plano a partir de R\$ 39,90/mês.',
+                          rotuloBotao: state.logado
+                              ? 'Abrir painel da minha barbearia'
+                              : 'Entrar ou criar conta da barbearia',
+                          destaque: true,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => state.logado
+                                  ? const GestaoPage()
+                                  : const LoginPage(),
+                            ),
                           ),
                         ),
-                      ),
+                      ]),
                       const SecaoTitulo('Experimente pelo link'),
                       _CartaoBarbearia(barbearia: demo),
                       const SecaoTitulo('Acesso rápido'),

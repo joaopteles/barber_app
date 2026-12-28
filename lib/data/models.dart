@@ -121,6 +121,20 @@ class Barbeiro {
   /// Jornada por dia da semana (1=segunda ... 7=domingo):
   /// intervalos [início, fim] em minutos desde a meia-noite.
   final Map<int, List<(int, int)>> jornada;
+
+  Barbeiro copyWith({String? nome, String? fotoUrl, bool limparFoto = false}) {
+    return Barbeiro(
+      id: id,
+      barbeariaId: barbeariaId,
+      nome: nome ?? this.nome,
+      papel: papel,
+      comissaoPercentual: comissaoPercentual,
+      jornada: jornada,
+      fotoUrl: limparFoto ? null : (fotoUrl ?? this.fotoUrl),
+      nota: nota,
+      especialidade: especialidade,
+    );
+  }
 }
 
 class Servico {

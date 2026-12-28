@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -8,6 +11,7 @@ import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
 import '../../../core/env.dart';
 import '../../../data/models.dart';
+import '../../../data/repositorio.dart';
 import '../../barbearias/presentation/barbearia_page.dart';
 
 /// Área do dono: painel do dia, link da barbearia e gestão.
@@ -408,6 +412,51 @@ class _Gestao extends StatelessWidget {
   const _Gestao({required this.barbearia});
   final Barbearia barbearia;
 
+  int _futuros(BuildContext context, {String? barbeiroId, String? servicoId}) {
+    final repo = context.read<AppCubit>().repo;
+    final agora = DateTime.now();
+    return repo
+        .agendamentos(barbearia.id)
+        .where((a) =>
+            a.status == StatusAgendamento.confirmado &&
+            a.inicio.isAfter(agora) &&
+            (barbeiroId == null || a.barbeiroId == barbeiroId) &&
+            (servicoId == null || a.servicoId == servicoId))
+        .length;
+  }
+
+  Future<void> _confirmarExcluir(
+    BuildContext context, {
+    required String titulo,
+    required String nome,
+    required int futuros,
+    required VoidCallback excluir,
+  }) async {
+    final cubit = context.read<AppCubit>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => ModalNavalha(
+        titulo: titulo,
+        rotuloPrincipal: 'Excluir',
+        principalPerigoso: true,
+        onPrincipal: () => Navigator.of(context).pop(true),
+        conteudo: Text(
+          futuros > 0
+              ? 'Excluir "$nome"? Atenção: há $futuros agendamento(s) '
+                  'futuro(s) ligado(s) a este item. Eles continuam no '
+                  'histórico, mas o item some da página do cliente e '
+                  'não poderá ser escolhido em novos agendamentos.'
+              : 'Excluir "$nome"? Ele some da página do cliente e '
+                  'não poderá ser escolhido em novos agendamentos.',
+        ),
+      ),
+    );
+    if (ok == true) {
+      excluir();
+      cubit.recarregar();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.watch<AppCubit>();
@@ -441,73 +490,122 @@ class _Gestao extends StatelessWidget {
           ),
         ),
         const SecaoTitulo('Equipe'),
-        for (final b in equipe)
-          Card(
-            child: ListTile(
-              leading: AvatarNavalha(nome: b.nome, fotoUrl: b.fotoUrl),
-              title: Text(b.nome),
-              subtitle: Text(
-                '${b.papel == Papel.dono ? 'Dono' : 'Barbeiro'} · '
-                'comissão ${b.comissaoPercentual}%'
-                '${b.nota > 0 ? ' · ★ ${formatarNota(b.nota)}' : ''}',
+        GradeResponsiva(filhos: [
+          for (final b in equipe)
+            Card(
+              child: ListTile(
+                leading: AvatarNavalha(nome: b.nome, fotoUrl: b.fotoUrl),
+                title: Text(b.nome),
+                subtitle: Text(
+                  '${b.papel == Papel.dono ? 'Dono' : 'Barbeiro'} · '
+                  'comissão ${b.comissaoPercentual}%'
+                  '${b.nota > 0 ? ' · ★ ${formatarNota(b.nota)}' : ''}'
+                  ' · toque para editar/foto',
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline, color: AppColors.erro),
+                  tooltip: 'Excluir ${b.nome}',
+                  onPressed: () => _confirmarExcluir(
+                    context,
+                    titulo: 'Excluir barbeiro',
+                    nome: b.nome,
+                    futuros: _futuros(context, barbeiroId: b.id),
+                    excluir: () => repo.excluirBarbeiro(b.id),
+                  ),
+                ),
+                onTap: () async {
+                  final editado = await showDialog<Barbeiro>(
+                    context: context,
+                    builder: (_) => _ModalBarbeiro(barbeiro: b),
+                  );
+                  if (editado != null) {
+                    repo.salvarBarbeiro(editado);
+                    cubit.recarregar();
+                  }
+                },
               ),
             ),
-          ),
+        ]),
         OutlinedButton.icon(
           icon: const Icon(Icons.person_add),
           label: const Text('Adicionar barbeiro'),
           onPressed: () async {
-            final nome = await _pedirTexto(context, 'Nome do barbeiro');
-            if (nome != null && nome.trim().isNotEmpty) {
-              repo.adicionarBarbeiro(barbearia.id, nome.trim());
+            final novo = await showDialog<Barbeiro>(
+              context: context,
+              builder: (_) => _ModalBarbeiro(
+                barbeiro: Barbeiro(
+                  id: '',
+                  barbeariaId: barbearia.id,
+                  nome: '',
+                  jornada: jornadaPadrao(),
+                ),
+                novo: true,
+              ),
+            );
+            if (novo != null && novo.nome.trim().isNotEmpty) {
+              repo.adicionarBarbeiro(
+                barbearia.id,
+                novo.nome.trim(),
+                fotoUrl: novo.fotoUrl,
+              );
               cubit.recarregar();
             }
           },
         ),
         const SecaoTitulo('Serviços'),
-        for (final s in servicos)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.content_cut, color: AppColors.ambar),
-              title: Text(s.nome),
-              subtitle:
-                  Text('${s.duracaoMinutos} min · toque para editar o preço'),
-              trailing: Text(
-                formatarPreco(s.preco),
-                style: const TextStyle(
-                  color: AppColors.ambar,
-                  fontWeight: FontWeight.w800,
+        GradeResponsiva(filhos: [
+          for (final s in servicos)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.content_cut, color: AppColors.ambar),
+                title: Text(s.nome),
+                subtitle: Text(
+                  '${s.duracaoMinutos} min · ${formatarPreco(s.preco)}'
+                  ' · toque para editar nome, preço e duração',
                 ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline, color: AppColors.erro),
+                  tooltip: 'Excluir ${s.nome}',
+                  onPressed: () => _confirmarExcluir(
+                    context,
+                    titulo: 'Excluir serviço',
+                    nome: s.nome,
+                    futuros: _futuros(context, servicoId: s.id),
+                    excluir: () => repo.excluirServico(s.id),
+                  ),
+                ),
+                onTap: () async {
+                  final editado = await showDialog<Servico>(
+                    context: context,
+                    builder: (_) => _ModalServico(servico: s),
+                  );
+                  if (editado != null) {
+                    repo.salvarServico(editado);
+                    cubit.recarregar();
+                  }
+                },
               ),
-              onTap: () async {
-                final preco = await _pedirTexto(
-                  context,
-                  'Novo preço de ${s.nome} (ex.: 40 ou 42,50)',
-                );
-                final valor =
-                    double.tryParse((preco ?? '').replaceAll(',', '.'));
-                if (valor != null && valor > 0) {
-                  repo.salvarServico(s.copyWith(preco: valor));
-                  cubit.recarregar();
-                }
-              },
             ),
-          ),
+        ]),
         OutlinedButton.icon(
           icon: const Icon(Icons.add),
-          label: const Text('Adicionar serviço (30 min)'),
+          label: const Text('Adicionar serviço'),
           onPressed: () async {
-            final nome = await _pedirTexto(context, 'Nome do serviço');
-            if (nome != null && nome.trim().isNotEmpty) {
-              repo.salvarServico(
-                Servico(
+            final novo = await showDialog<Servico>(
+              context: context,
+              builder: (_) => _ModalServico(
+                servico: Servico(
                   id: 's${DateTime.now().microsecondsSinceEpoch}',
                   barbeariaId: barbearia.id,
-                  nome: nome.trim(),
+                  nome: '',
                   duracaoMinutos: 30,
                   preco: 35,
                 ),
-              );
+                novo: true,
+              ),
+            );
+            if (novo != null) {
+              repo.salvarServico(novo);
               cubit.recarregar();
             }
           },
@@ -522,12 +620,13 @@ class _Gestao extends StatelessWidget {
             ),
             subtitle: const Text('Toque para alterar (0 a 72 horas).'),
             onTap: () async {
-              final texto = await _pedirTexto(
-                context,
-                'Antecedência mínima em horas',
+              final horas = await showDialog<int>(
+                context: context,
+                builder: (_) => _ModalCancelamento(
+                  atual: barbearia.antecedenciaCancelamentoHoras,
+                ),
               );
-              final horas = int.tryParse(texto ?? '');
-              if (horas != null && horas >= 0 && horas <= 72) {
+              if (horas != null) {
                 repo.atualizarBarbearia(
                   barbearia.copyWith(antecedenciaCancelamentoHoras: horas),
                 );
@@ -549,23 +648,308 @@ class _Gestao extends StatelessWidget {
       ],
     );
   }
+}
 
-  Future<String?> _pedirTexto(BuildContext context, String rotulo) {
-    final controller = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(rotulo),
-        content: TextField(controller: controller, autofocus: true),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Voltar'),
+/// Cadastro/edição de serviço: nome + preço + duração juntos,
+/// num modal só, com validação.
+class _ModalServico extends StatefulWidget {
+  const _ModalServico({required this.servico, this.novo = false});
+  final Servico servico;
+  final bool novo;
+
+  @override
+  State<_ModalServico> createState() => _ModalServicoState();
+}
+
+class _ModalServicoState extends State<_ModalServico> {
+  late final _nome = TextEditingController(text: widget.servico.nome);
+  late final _preco = TextEditingController(
+    text: widget.servico.preco.toStringAsFixed(2).replaceAll('.', ','),
+  );
+  late final _duracao =
+      TextEditingController(text: '${widget.servico.duracaoMinutos}');
+  String? _erro;
+
+  @override
+  void dispose() {
+    _nome.dispose();
+    _preco.dispose();
+    _duracao.dispose();
+    super.dispose();
+  }
+
+  void _salvar() {
+    final nome = _nome.text.trim();
+    final preco = double.tryParse(
+      _preco.text.trim().replaceAll('R\$', '').replaceAll(',', '.'),
+    );
+    final duracao = int.tryParse(_duracao.text.trim());
+    if (nome.isEmpty) {
+      setState(() => _erro = 'Informe o nome do serviço.');
+      return;
+    }
+    if (preco == null || preco <= 0) {
+      setState(() => _erro = 'Informe um preço válido, maior que zero.');
+      return;
+    }
+    if (duracao == null || duracao < 5 || duracao > 480) {
+      setState(
+        () => _erro = 'Informe a duração em minutos (de 5 a 480).',
+      );
+      return;
+    }
+    Navigator.of(context).pop(
+      widget.servico.copyWith(
+        nome: nome,
+        preco: preco,
+        duracaoMinutos: duracao,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ModalNavalha(
+      titulo: widget.novo ? 'Novo serviço' : 'Editar serviço',
+      rotuloPrincipal: 'Salvar serviço',
+      onPrincipal: _salvar,
+      conteudo: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _nome,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Nome do serviço',
+              hintText: 'Ex.: Corte + Barba',
+              prefixIcon: Icon(Icons.content_cut),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('Salvar'),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _preco,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Preço (R\$)',
+                    hintText: 'Ex.: 45,00',
+                    prefixIcon: Icon(Icons.payments),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: TextField(
+                  controller: _duracao,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Duração (min)',
+                    hintText: 'Ex.: 40',
+                    prefixIcon: Icon(Icons.schedule),
+                  ),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: AppSpacing.sm),
+          const Text(
+            'A duração define quanto tempo o serviço ocupa na agenda '
+            'e quais horários livres o cliente vê.',
+            style: TextStyle(color: AppColors.cinza),
+          ),
+          if (_erro != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(_erro!, style: const TextStyle(color: AppColors.erro)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Cadastro/edição de barbeiro com foto: escolher imagem do
+/// aparelho (redimensionada, guardada como data URL) ou colar URL.
+/// Sem foto, o avatar mostra as iniciais.
+class _ModalBarbeiro extends StatefulWidget {
+  const _ModalBarbeiro({required this.barbeiro, this.novo = false});
+  final Barbeiro barbeiro;
+  final bool novo;
+
+  @override
+  State<_ModalBarbeiro> createState() => _ModalBarbeiroState();
+}
+
+class _ModalBarbeiroState extends State<_ModalBarbeiro> {
+  late final _nome = TextEditingController(text: widget.barbeiro.nome);
+  late final _url = TextEditingController(
+    text: (widget.barbeiro.fotoUrl ?? '').startsWith('data:')
+        ? ''
+        : (widget.barbeiro.fotoUrl ?? ''),
+  );
+  String? _fotoDataUrl;
+  bool _semFoto = false;
+  String? _erro;
+
+  String? get _fotoAtual {
+    if (_semFoto) return null;
+    if (_fotoDataUrl != null) return _fotoDataUrl;
+    final url = _url.text.trim();
+    if (url.isNotEmpty) return url;
+    final atual = widget.barbeiro.fotoUrl;
+    return (atual != null && atual.startsWith('data:')) ? atual : null;
+  }
+
+  @override
+  void dispose() {
+    _nome.dispose();
+    _url.dispose();
+    super.dispose();
+  }
+
+  Future<void> _escolherFoto() async {
+    final arquivo = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 512,
+      maxHeight: 512,
+      imageQuality: 72,
+    );
+    if (arquivo == null) return;
+    final bytes = await arquivo.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _fotoDataUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      _semFoto = false;
+      _url.clear();
+    });
+  }
+
+  void _salvar() {
+    final nome = _nome.text.trim();
+    if (nome.isEmpty) {
+      setState(() => _erro = 'Informe o nome do barbeiro.');
+      return;
+    }
+    final foto = _fotoAtual;
+    Navigator.of(context).pop(
+      widget.barbeiro.copyWith(
+        nome: nome,
+        fotoUrl: foto,
+        limparFoto: foto == null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ModalNavalha(
+      titulo: widget.novo ? 'Novo barbeiro' : 'Editar barbeiro',
+      rotuloPrincipal: 'Salvar barbeiro',
+      onPrincipal: _salvar,
+      conteudo: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AvatarNavalha(
+            nome: _nome.text.trim().isEmpty ? '?' : _nome.text.trim(),
+            fotoUrl: _fotoAtual,
+            tamanho: 96,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.photo_library),
+            label: const Text('Escolher foto'),
+            onPressed: _escolherFoto,
+          ),
+          if (_fotoAtual != null)
+            TextButton(
+              onPressed: () => setState(() {
+                _semFoto = true;
+                _fotoDataUrl = null;
+                _url.clear();
+              }),
+              child: const Text('Remover foto (usar iniciais)'),
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          TextField(
+            controller: _url,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(
+              labelText: 'Ou cole a URL da foto',
+              hintText: 'https://…',
+              prefixIcon: Icon(Icons.link),
+            ),
+            onChanged: (_) => setState(() => _semFoto = false),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _nome,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Nome do barbeiro',
+              prefixIcon: Icon(Icons.person),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          if (_erro != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(_erro!, style: const TextStyle(color: AppColors.erro)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ModalCancelamento extends StatefulWidget {
+  const _ModalCancelamento({required this.atual});
+  final int atual;
+
+  @override
+  State<_ModalCancelamento> createState() => _ModalCancelamentoState();
+}
+
+class _ModalCancelamentoState extends State<_ModalCancelamento> {
+  late final _horas = TextEditingController(text: '${widget.atual}');
+  String? _erro;
+
+  @override
+  void dispose() {
+    _horas.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ModalNavalha(
+      titulo: 'Antecedência de cancelamento',
+      rotuloPrincipal: 'Salvar regra',
+      onPrincipal: () {
+        final horas = int.tryParse(_horas.text.trim());
+        if (horas == null || horas < 0 || horas > 72) {
+          setState(() => _erro = 'Informe um número de 0 a 72 horas.');
+          return;
+        }
+        Navigator.of(context).pop(horas);
+      },
+      conteudo: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _horas,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Horas mínimas antes do horário',
+              prefixIcon: Icon(Icons.timer),
+            ),
+          ),
+          if (_erro != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(_erro!, style: const TextStyle(color: AppColors.erro)),
+          ],
         ],
       ),
     );

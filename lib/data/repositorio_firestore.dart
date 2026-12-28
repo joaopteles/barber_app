@@ -116,8 +116,7 @@ Map<String, dynamic> agendamentoParaMap(Agendamento a) => {
       'manual': a.manual,
     };
 
-Agendamento agendamentoDeMap(String id, Map<String, dynamic> m) =>
-    Agendamento(
+Agendamento agendamentoDeMap(String id, Map<String, dynamic> m) => Agendamento(
       id: id,
       barbeariaId: m['barbeariaId'] as String? ?? '',
       barbeiroId: m['barbeiroId'] as String? ?? '',
@@ -178,21 +177,16 @@ class RepositorioFirestore implements Repositorio {
     ]);
     _barbearias
       ..clear()
-      ..addAll(resultados[0]
-          .docs
-          .map((d) => barbeariaDeMap(d.id, d.data())));
+      ..addAll(resultados[0].docs.map((d) => barbeariaDeMap(d.id, d.data())));
     _barbeiros
       ..clear()
-      ..addAll(
-          resultados[1].docs.map((d) => barbeiroDeMap(d.id, d.data())));
+      ..addAll(resultados[1].docs.map((d) => barbeiroDeMap(d.id, d.data())));
     _servicos
       ..clear()
       ..addAll(resultados[2].docs.map((d) => servicoDeMap(d.id, d.data())));
     _agendamentos
       ..clear()
-      ..addAll(resultados[3]
-          .docs
-          .map((d) => agendamentoDeMap(d.id, d.data())));
+      ..addAll(resultados[3].docs.map((d) => agendamentoDeMap(d.id, d.data())));
   }
 
   /// Primeira vez no projeto: grava a barbearia demo (Dom Corte)
@@ -304,27 +298,58 @@ class RepositorioFirestore implements Repositorio {
     if (i >= 0) {
       _agendamentos[i] =
           _agendamentos[i].copyWith(status: StatusAgendamento.cancelado);
-      _db
-          .collection('agendamentos')
-          .doc(agendamentoId)
-          .update({'status': StatusAgendamento.cancelado.name})
-          .catchError((Object e) {
+      _db.collection('agendamentos').doc(agendamentoId).update(
+          {'status': StatusAgendamento.cancelado.name}).catchError((Object e) {
         ultimoErro = '$e';
       });
     }
   }
 
   @override
-  Barbeiro adicionarBarbeiro(String barbeariaId, String nome) {
+  Barbeiro adicionarBarbeiro(String barbeariaId, String nome,
+      {String? fotoUrl}) {
     final b = Barbeiro(
       id: _novoId('bar'),
       barbeariaId: barbeariaId,
       nome: nome,
+      fotoUrl: fotoUrl,
       jornada: jornadaPadrao(),
     );
     _barbeiros.add(b);
     _gravar('barbeiros', b.id, barbeiroParaMap(b));
     return b;
+  }
+
+  @override
+  Barbeiro salvarBarbeiro(Barbeiro barbeiro) {
+    final i = _barbeiros.indexWhere((b) => b.id == barbeiro.id);
+    if (i >= 0) {
+      _barbeiros[i] = barbeiro;
+    } else {
+      _barbeiros.add(barbeiro);
+    }
+    _gravar('barbeiros', barbeiro.id, barbeiroParaMap(barbeiro));
+    return barbeiro;
+  }
+
+  @override
+  void excluirBarbeiro(String barbeiroId) {
+    _barbeiros.removeWhere((b) => b.id == barbeiroId);
+    _db.collection('barbeiros').doc(barbeiroId).delete().catchError(
+      (Object e) {
+        ultimoErro = '$e';
+      },
+    );
+  }
+
+  @override
+  void excluirServico(String servicoId) {
+    _servicos.removeWhere((s) => s.id == servicoId);
+    _db.collection('servicos').doc(servicoId).delete().catchError(
+      (Object e) {
+        ultimoErro = '$e';
+      },
+    );
   }
 
   @override
