@@ -26,8 +26,7 @@ class ConfirmacaoPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.watch<AppCubit>();
     final repo = cubit.repo;
-    final barbearia =
-        repo.barbearias().firstWhere((b) => b.id == barbeariaId);
+    final barbearia = repo.barbearias().firstWhere((b) => b.id == barbeariaId);
     final agendamento = repo
         .agendamentos(barbeariaId)
         .where((a) => a.id == agendamentoId)
@@ -35,7 +34,11 @@ class ConfirmacaoPage extends StatelessWidget {
 
     if (agendamento == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Agendamento')),
+        appBar: AppBar(title: const Text('Agendamento'), actions: const [
+          Padding(
+              padding: EdgeInsets.only(right: 12),
+              child: Center(child: SeloArea.cliente()))
+        ]),
         body: const Center(child: Text('Agendamento não encontrado.')),
       );
     }
@@ -52,7 +55,11 @@ class ConfirmacaoPage extends StatelessWidget {
     final primeiroNome = agendamento.clienteNome.split(' ').first;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Agendamento')),
+      appBar: AppBar(title: const Text('Agendamento'), actions: const [
+        Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: Center(child: SeloArea.cliente()))
+      ]),
       body: ConteudoCentral(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.md),

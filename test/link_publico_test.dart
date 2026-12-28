@@ -40,6 +40,16 @@ void main() {
       );
     });
 
+    test('QA em /qa/ gera link dentro do QA', () {
+      expect(
+        montarLinkPublico(
+          'domcorte',
+          base: Uri.parse('https://joaopteles.github.io/barber_app/qa/'),
+        ),
+        'https://joaopteles.github.io/barber_app/qa/#/b/domcorte',
+      );
+    });
+
     test('nunca aponta para navalha.app (outra empresa)', () {
       const b = Barbearia(
         id: '1',

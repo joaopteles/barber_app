@@ -61,10 +61,9 @@ class _AgendarPageState extends State<AgendarPage> {
         repo.barbearias().firstWhere((b) => b.id == widget.barbeariaId);
     final servicos = repo.servicos(widget.barbeariaId);
     final equipe = repo.barbeiros(widget.barbeariaId);
-    _servico ??= servicos
-            .where((s) => s.id == widget.servicoInicialId)
-            .primeiroOuNulo ??
-        servicos.primeiroOuNulo;
+    _servico ??=
+        servicos.where((s) => s.id == widget.servicoInicialId).primeiroOuNulo ??
+            servicos.primeiroOuNulo;
 
     final agendamentos = repo.agendamentos(widget.barbeariaId);
     final livres = _servico == null
@@ -79,7 +78,12 @@ class _AgendarPageState extends State<AgendarPage> {
               );
 
     return Scaffold(
-      appBar: AppBar(title: Text('Agendar · ${barbearia.nome}')),
+      appBar:
+          AppBar(title: Text('Agendar · ${barbearia.nome}'), actions: const [
+        Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: Center(child: SeloArea.cliente()))
+      ]),
       body: ConteudoCentral(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -329,8 +333,8 @@ class _AgendarPageState extends State<AgendarPage> {
       }
     }
     if (escolhido == null) {
-      setState(() => _erro =
-          'Esse horário acabou de ser ocupado. Escolha outro.');
+      setState(
+          () => _erro = 'Esse horário acabou de ser ocupado. Escolha outro.');
       return;
     }
 
@@ -380,9 +384,7 @@ class _CartaoBarbeiro extends StatelessWidget {
     return SizedBox(
       width: 112,
       child: Card(
-        color: selecionado
-            ? AppColors.dourado.withValues(alpha: 0.14)
-            : null,
+        color: selecionado ? AppColors.dourado.withValues(alpha: 0.14) : null,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
           side: BorderSide(

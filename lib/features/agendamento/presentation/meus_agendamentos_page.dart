@@ -34,7 +34,11 @@ class MeusAgendamentosPage extends StatelessWidget {
     itens.sort((x, y) => x.$2.inicio.compareTo(y.$2.inicio));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Meus agendamentos')),
+      appBar: AppBar(title: const Text('Meus agendamentos'), actions: const [
+        Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: Center(child: SeloArea.cliente()))
+      ]),
       body: ConteudoCentral(
         child: itens.isEmpty
             ? const Center(
@@ -96,8 +100,7 @@ class MeusAgendamentosPage extends StatelessWidget {
                                     agendamento: ag,
                                     barbearia: barbearia,
                                   )) {
-                                    ScaffoldMessenger.of(context)
-                                        .showSnackBar(
+                                    ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
                                           'Cancelamento pelo app até '

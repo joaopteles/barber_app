@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../app_state.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
+import '../../../core/env.dart';
 import '../../../data/models.dart';
 import '../../barbearias/presentation/barbearia_page.dart';
 
@@ -32,8 +33,26 @@ class _GestaoPageState extends State<GestaoPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(barbearia.nome.toUpperCase()),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SeloArea.barbearia(),
+            Text(
+              barbearia.nome.toUpperCase(),
+              style: const TextStyle(fontSize: 18),
+            ),
+          ],
+        ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.person),
+            tooltip: 'Ver como cliente (área do cliente)',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => BarbeariaPage(slug: barbearia.slug),
+              ),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.visibility),
             tooltip: 'Ver página pública',
@@ -46,11 +65,18 @@ class _GestaoPageState extends State<GestaoPage> {
         ],
       ),
       body: ConteudoCentral(
-        child: switch (_aba) {
-          0 => _PainelDia(barbearia: barbearia),
-          1 => _MeuLink(barbearia: barbearia),
-          _ => _Gestao(barbearia: barbearia),
-        },
+        child: Column(
+          children: [
+            SeloAmbiente(isProd: Env.isProd, label: Env.label),
+            Expanded(
+              child: switch (_aba) {
+                0 => _PainelDia(barbearia: barbearia),
+                1 => _MeuLink(barbearia: barbearia),
+                _ => _Gestao(barbearia: barbearia),
+              },
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _aba,
@@ -399,8 +425,8 @@ class _Gestao extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         Card(
           child: ListTile(
-            leading: const Icon(Icons.workspace_premium,
-                color: AppColors.ambar),
+            leading:
+                const Icon(Icons.workspace_premium, color: AppColors.ambar),
             title: Text(
               'Plano Navalha: '
               '${formatarPreco(precoAssinatura(totalBarbeiros: equipe.length))}/mês',
@@ -444,7 +470,8 @@ class _Gestao extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.content_cut, color: AppColors.ambar),
               title: Text(s.nome),
-              subtitle: Text('${s.duracaoMinutos} min · toque para editar o preço'),
+              subtitle:
+                  Text('${s.duracaoMinutos} min · toque para editar o preço'),
               trailing: Text(
                 formatarPreco(s.preco),
                 style: const TextStyle(

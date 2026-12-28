@@ -47,7 +47,7 @@ class _LoginPageState extends State<LoginPage> {
 
     if (usuario != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Minha conta')),
+        appBar: AppBar(title: const Text('Conta da barbearia')),
         body: ConteudoCentral(
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -89,7 +89,11 @@ class _LoginPageState extends State<LoginPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_criandoConta ? 'Criar conta' : 'Entrar'),
+        title: Text(
+          _criandoConta
+              ? 'Sou barbearia · Criar conta'
+              : 'Sou barbearia · Entrar',
+        ),
         actions: [
           if (!Env.isProd)
             Chip(
@@ -102,6 +106,18 @@ class _LoginPageState extends State<LoginPage> {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
+            SeloAmbiente(isProd: Env.isProd, label: Env.label),
+            const SizedBox(height: AppSpacing.md),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: SeloArea.barbearia(),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            const Text(
+              'Esta é a entrada do dono/barbeiro. Cliente não '
+              'precisa de conta: agenda pelo link da barbearia.',
+              style: TextStyle(color: AppColors.cinza),
+            ),
             const SizedBox(height: AppSpacing.md),
             Text(
               _criandoConta
@@ -196,8 +212,8 @@ class _LoginPageState extends State<LoginPage> {
                       } on AuthException catch (e) {
                         setState(() => _erro = e.mensagem);
                       } catch (_) {
-                        setState(() => _erro =
-                            'Não consegui entrar com Google agora.');
+                        setState(() =>
+                            _erro = 'Não consegui entrar com Google agora.');
                       } finally {
                         if (mounted) setState(() => _carregando = false);
                       }

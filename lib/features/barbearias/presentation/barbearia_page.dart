@@ -4,7 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../app_state.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
+import '../../../core/env.dart';
 import '../../../data/models.dart';
+import '../../auth/presentation/login_page.dart';
+import '../../gestao/presentation/gestao_page.dart';
 import '../../agendamento/presentation/agendar_page.dart';
 
 /// Página pública da barbearia — é para cá que o LINK dela aponta
@@ -79,6 +82,11 @@ class BarbeariaPage extends StatelessWidget {
                       ),
                     ),
                     Positioned(
+                      left: AppSpacing.md,
+                      top: 64,
+                      child: const SeloArea.cliente(),
+                    ),
+                    Positioned(
                       right: AppSpacing.md,
                       top: 64,
                       child: SeloAberto(aberto: aberto),
@@ -128,6 +136,9 @@ class BarbeariaPage extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
+            SliverToBoxAdapter(
+              child: SeloAmbiente(isProd: Env.isProd, label: Env.label),
             ),
             SliverPadding(
               padding: const EdgeInsets.all(AppSpacing.md),
@@ -284,6 +295,20 @@ class BarbeariaPage extends StatelessWidget {
                               ),
                             )
                         : null,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextButton.icon(
+                    icon: const Icon(Icons.storefront),
+                    label: const Text(
+                      'É a sua barbearia? Abrir o painel da barbearia',
+                    ),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => cubit.state.logado
+                            ? const GestaoPage()
+                            : const LoginPage(),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xl),
                 ],

@@ -48,8 +48,7 @@ class HomePage extends StatelessWidget {
                       icon: Icon(
                         state.logado ? Icons.person : Icons.login,
                       ),
-                      tooltip:
-                          state.logado ? state.usuarioNome : 'Entrar',
+                      tooltip: state.logado ? state.usuarioNome : 'Entrar',
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const LoginPage(),
@@ -84,9 +83,8 @@ class HomePage extends StatelessWidget {
                             children: [
                               Text(
                                 'SEU PRÓXIMO CORTE,\nSEM FILA E SEM LIGAÇÃO.',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .displayMedium,
+                                style:
+                                    Theme.of(context).textTheme.displayMedium,
                               ),
                               const SizedBox(height: AppSpacing.sm),
                               const Text(
@@ -101,6 +99,9 @@ class HomePage extends StatelessWidget {
                       ],
                     ),
                   ),
+                ),
+                SliverToBoxAdapter(
+                  child: SeloAmbiente(isProd: Env.isProd, label: Env.label),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.all(AppSpacing.md),
@@ -118,6 +119,39 @@ class HomePage extends StatelessWidget {
                           ),
                         ),
                       const _BotaoInstalar(),
+                      const SecaoTitulo('Como você quer entrar?'),
+                      _CartaoPerfil(
+                        icone: Icons.person,
+                        titulo: 'Sou cliente',
+                        subtitulo: 'Quero agendar um horário. Você cai na '
+                            'página da barbearia, escolhe serviço, '
+                            'barbeiro e horário, e paga no local.',
+                        rotuloBotao: 'Agendar na ${demo.nome}',
+                        destaque: false,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => BarbeariaPage(slug: demo.slug),
+                          ),
+                        ),
+                      ),
+                      _CartaoPerfil(
+                        icone: Icons.storefront,
+                        titulo: 'Sou barbearia',
+                        subtitulo: 'Quero gerenciar minha agenda, meu link, '
+                            'minha equipe e meus serviços. '
+                            'Plano a partir de R\$ 39,90/mês.',
+                        rotuloBotao: state.logado
+                            ? 'Abrir painel da minha barbearia'
+                            : 'Entrar ou criar conta da barbearia',
+                        destaque: true,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => state.logado
+                                ? const GestaoPage()
+                                : const LoginPage(),
+                          ),
+                        ),
+                      ),
                       const SecaoTitulo('Experimente pelo link'),
                       _CartaoBarbearia(barbearia: demo),
                       const SecaoTitulo('Acesso rápido'),
@@ -134,33 +168,7 @@ class HomePage extends StatelessWidget {
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  const MeusAgendamentosPage(),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(
-                            Icons.storefront,
-                            color: AppColors.ambar,
-                          ),
-                          title: Text(
-                            state.logado
-                                ? 'Painel da minha barbearia'
-                                : 'Sou dono de barbearia',
-                          ),
-                          subtitle: const Text(
-                            'Agenda, link, equipe, serviços e plano '
-                            'a partir de R\$ 39,90/mês',
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => state.logado
-                                  ? const GestaoPage()
-                                  : const LoginPage(),
+                              builder: (_) => const MeusAgendamentosPage(),
                             ),
                           ),
                         ),
@@ -208,7 +216,10 @@ class _CartaoBarbearia extends StatelessWidget {
           children: [
             Stack(
               children: [
-                FotoNavalha(url: barbearia.capaUrl, altura: 170, largura: double.infinity),
+                FotoNavalha(
+                    url: barbearia.capaUrl,
+                    altura: 170,
+                    largura: double.infinity),
                 Positioned(
                   left: AppSpacing.md,
                   top: AppSpacing.md,
@@ -299,5 +310,91 @@ class _BotaoInstalar extends StatelessWidget {
       );
     }
     return const SizedBox.shrink();
+  }
+}
+
+/// Cartão de escolha de perfil na entrada: cliente x barbearia,
+/// visualmente bem distintos para ninguém se perder de área.
+class _CartaoPerfil extends StatelessWidget {
+  const _CartaoPerfil({
+    required this.icone,
+    required this.titulo,
+    required this.subtitulo,
+    required this.rotuloBotao,
+    required this.destaque,
+    required this.onTap,
+  });
+
+  final IconData icone;
+  final String titulo;
+  final String subtitulo;
+  final String rotuloBotao;
+  final bool destaque;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(
+          color: destaque ? AppColors.dourado : AppColors.grafiteBorda,
+          width: destaque ? 2 : 1,
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: destaque
+                        ? AppColors.dourado
+                        : AppColors.dourado.withValues(alpha: 0.18),
+                    child: Icon(
+                      icone,
+                      size: 28,
+                      color: destaque ? Colors.black : AppColors.ambar,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      titulo.toUpperCase(),
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                subtitulo,
+                style: const TextStyle(color: AppColors.cinza),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (destaque)
+                FilledButton.icon(
+                  icon: const Icon(Icons.storefront),
+                  label: Text(rotuloBotao),
+                  onPressed: onTap,
+                )
+              else
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.calendar_month),
+                  label: Text(rotuloBotao),
+                  onPressed: onTap,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

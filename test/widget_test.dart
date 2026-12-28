@@ -40,8 +40,12 @@ void main() {
     await tester.pumpWidget(const NavalhaApp());
     await tester.pump();
     expect(find.text('NAVALHA'), findsWidgets);
-    expect(find.text('Dom Corte'), findsOneWidget);
-    expect(find.text('https://joaopteles.github.io/barber_app/#/b/domcorte'), findsOneWidget);
+    expect(find.text('Dom Corte'), findsWidgets);
+    expect(find.text('SOU CLIENTE'), findsOneWidget);
+    expect(find.text('SOU BARBEARIA'), findsOneWidget);
+    expect(find.textContaining('AMBIENTE QA'), findsOneWidget);
+    expect(find.text('https://joaopteles.github.io/barber_app/#/b/domcorte'),
+        findsOneWidget);
   });
 
   testWidgets('página da barbearia pelo slug tem identidade e serviços',
@@ -50,6 +54,7 @@ void main() {
     await tester.pumpWidget(_app(const BarbeariaPage(slug: 'domcorte')));
     await tester.pump();
     expect(find.text('DOM CORTE'), findsOneWidget);
+    expect(find.text('ÁREA DO CLIENTE'), findsOneWidget);
     expect(find.textContaining('4,9'), findsWidgets);
     await tester.scrollUntilVisible(
       find.text('Corte + Barba'),
@@ -72,8 +77,7 @@ void main() {
     expect(find.text('Barbearia não encontrada'), findsOneWidget);
   });
 
-  testWidgets('confirmação mostra resumo e pagamento no local',
-      (tester) async {
+  testWidgets('confirmação mostra resumo e pagamento no local', (tester) async {
     await tester.pumpWidget(
       _app(const ConfirmacaoPage(barbeariaId: 'b1', agendamentoId: 'ag2')),
     );
@@ -95,19 +99,31 @@ void main() {
     await tester.pumpWidget(_app(const GestaoPage()));
     await tester.pump();
     expect(find.text('PAINEL DO DIA'), findsOneWidget);
+    expect(find.text('PAINEL DA BARBEARIA'), findsOneWidget);
     expect(find.text('Faturamento previsto'), findsOneWidget);
     expect(find.text('Meu link'), findsOneWidget);
     expect(find.text('Gestão'), findsOneWidget);
   });
 
-  testWidgets('aba Meu link mostra o link público e copiar',
+  testWidgets('escolha Sou cliente leva para a área do cliente',
       (tester) async {
+    _telaAlta(tester);
+    await tester.pumpWidget(const NavalhaApp());
+    await tester.pump();
+    await tester.tap(find.text('Agendar na Dom Corte'));
+    await tester.pumpAndSettle();
+    expect(find.text('ÁREA DO CLIENTE'), findsOneWidget);
+    expect(find.text('DOM CORTE'), findsOneWidget);
+  });
+
+  testWidgets('aba Meu link mostra o link público e copiar', (tester) async {
     _telaAlta(tester);
     await tester.pumpWidget(_app(const GestaoPage()));
     await tester.pump();
     await tester.tap(find.text('Meu link'));
     await tester.pump();
-    expect(find.text('https://joaopteles.github.io/barber_app/#/b/domcorte'), findsOneWidget);
+    expect(find.text('https://joaopteles.github.io/barber_app/#/b/domcorte'),
+        findsOneWidget);
     expect(find.text('Copiar link'), findsOneWidget);
   });
 }
