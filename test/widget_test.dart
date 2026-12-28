@@ -12,6 +12,12 @@ import 'package:navalha/features/gestao/presentation/gestao_page.dart';
 import 'package:navalha/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+void _telaAlta(WidgetTester tester) {
+  tester.view.physicalSize = const Size(900, 2600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 Widget _app(Widget filho) {
   return BlocProvider(
     create: (_) => AppCubit(RepositorioSeed(), AuthRepositoryFake()),
@@ -30,6 +36,7 @@ void main() {
 
   testWidgets('home mostra a marca e a entrada pelo link da Dom Corte',
       (tester) async {
+    _telaAlta(tester);
     await tester.pumpWidget(const NavalhaApp());
     await tester.pump();
     expect(find.text('NAVALHA'), findsOneWidget);
@@ -39,6 +46,7 @@ void main() {
 
   testWidgets('página da barbearia pelo slug tem identidade e serviços',
       (tester) async {
+    _telaAlta(tester);
     await tester.pumpWidget(_app(const BarbeariaPage(slug: 'domcorte')));
     await tester.pump();
     expect(find.text('DOM CORTE'), findsOneWidget);
@@ -48,6 +56,7 @@ void main() {
   });
 
   testWidgets('slug inexistente mostra erro amigável', (tester) async {
+    _telaAlta(tester);
     await tester.pumpWidget(_app(const BarbeariaPage(slug: 'naoexiste')));
     await tester.pump();
     expect(find.text('Barbearia não encontrada'), findsOneWidget);
@@ -67,6 +76,7 @@ void main() {
   });
 
   testWidgets('painel do dono mostra faturamento e abas', (tester) async {
+    _telaAlta(tester);
     await tester.pumpWidget(_app(const GestaoPage()));
     await tester.pump();
     expect(find.text('PAINEL DO DIA'), findsOneWidget);
@@ -77,6 +87,7 @@ void main() {
 
   testWidgets('aba Meu link mostra o link público e copiar',
       (tester) async {
+    _telaAlta(tester);
     await tester.pumpWidget(_app(const GestaoPage()));
     await tester.pump();
     await tester.tap(find.text('Meu link'));
