@@ -87,6 +87,14 @@ Builds assinados, assinatura via loja, publicação. White-label continua fora.
 
 **Aceite:** app aprovado nas duas lojas com a mesma base de código do PWA.
 
+### 16. Integração com Muse (assistente conversacional)
+Cada pessoa usa o **próprio Muse** conectado ao Navalha — ninguém entra no Muse de outra pessoa. O Navalha expõe uma API/conector com autenticação por usuário e permissão por papel sobre o mesmo backend Firebase:
+
+- **Cliente**, pelo Muse dele: "agenda um corte sábado de manhã na barbearia X", consultar/cancelar/remarcar os próprios agendamentos.
+- **Dono/barbeiro**, pelo Muse dele: "como está minha agenda hoje?", "quanto entrou essa semana?", resumo do dia e comissão, sem abrir o app.
+
+**Aceite:** Muse do cliente só enxerga os agendamentos dele; Muse do dono só enxerga a barbearia dele; agendamento feito por conversa ocupa o horário igual ao do app (mesma regra de conflito e de cancelamento). Depende da feature 9 (Firebase Auth + Firestore) e vira diferencial de venda da assinatura.
+
 ## Fora do roadmap
 
 Estoque, comanda/PDV, fiscal, clube de assinatura do cliente, marketplace e white-label nas lojas — ver [benchmark.md](benchmark.md).
