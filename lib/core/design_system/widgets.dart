@@ -9,6 +9,9 @@ String formatarHora(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 const _dias = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+const _diasLongos = [
+  'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo',
+];
 const _meses = [
   'jan', 'fev', 'mar', 'abr', 'mai', 'jun',
   'jul', 'ago', 'set', 'out', 'nov', 'dez',
@@ -17,14 +20,87 @@ const _meses = [
 String formatarData(DateTime d) =>
     '${_dias[d.weekday - 1]}, ${d.day} de ${_meses[d.month - 1]}';
 
-/// Avatar com iniciais (foto da barbearia/barbeiro entra com o Firebase Storage).
-class AvatarIniciais extends StatelessWidget {
-  const AvatarIniciais({super.key, required this.nome, this.tamanho = 48});
+String formatarDataLonga(DateTime d) =>
+    '${_diasLongos[d.weekday - 1]}, ${d.day} de ${_meses[d.month - 1]}';
+
+String formatarNota(double nota) => nota.toStringAsFixed(1).replaceAll('.', ',');
+
+/// Foto com fallback elegante (gradiente grafite/dourado + ícone),
+/// para nunca quebrar a tela se a imagem não carregar.
+class FotoNavalha extends StatelessWidget {
+  const FotoNavalha({
+    super.key,
+    required this.url,
+    this.altura,
+    this.largura,
+    this.raio = 0,
+    this.icone = Icons.content_cut,
+  });
+
+  final String? url;
+  final double? altura;
+  final double? largura;
+  final double raio;
+  final IconData icone;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Container(
+      height: altura,
+      width: largura,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF2A2415), AppColors.grafiteClaro],
+        ),
+      ),
+      child: Icon(icone, color: AppColors.dourado, size: 40),
+    );
+    final filho = (url == null || url!.isEmpty)
+        ? fallback
+        : Image.network(
+            url!,
+            height: altura,
+            width: largura,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => fallback,
+            loadingBuilder: (_, child, progresso) =>
+                progresso == null ? child : fallback,
+          );
+    if (raio == 0) return filho;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(raio),
+      child: filho,
+    );
+  }
+}
+
+/// Avatar do barbeiro/barbearia: foto quando houver, iniciais senão.
+class AvatarNavalha extends StatelessWidget {
+  const AvatarNavalha({
+    super.key,
+    required this.nome,
+    this.fotoUrl,
+    this.tamanho = 52,
+  });
+
   final String nome;
+  final String? fotoUrl;
   final double tamanho;
 
   @override
   Widget build(BuildContext context) {
+    if (fotoUrl != null && fotoUrl!.isNotEmpty) {
+      return ClipOval(
+        child: FotoNavalha(
+          url: fotoUrl,
+          altura: tamanho,
+          largura: tamanho,
+          icone: Icons.person,
+        ),
+      );
+    }
     final partes = nome.trim().split(RegExp(r'\s+'));
     final iniciais = partes.take(2).map((p) => p[0].toUpperCase()).join();
     return CircleAvatar(
@@ -42,9 +118,13 @@ class AvatarIniciais extends StatelessWidget {
   }
 }
 
+/// Compatibilidade com o nome antigo.
+typedef AvatarIniciais = AvatarNavalha;
+
 class SecaoTitulo extends StatelessWidget {
-  const SecaoTitulo(this.texto, {super.key});
+  const SecaoTitulo(this.texto, {super.key, this.acao});
   final String texto;
+  final Widget? acao;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +133,100 @@ class SecaoTitulo extends StatelessWidget {
         top: AppSpacing.lg,
         bottom: AppSpacing.sm,
       ),
-      child: Text(texto, style: Theme.of(context).textTheme.titleLarge),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              texto.toUpperCase(),
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+          ),
+          if (acao != null) acao!,
+        ],
+      ),
+    );
+  }
+}
+
+/// Selo "Aberto agora / Fechado" com bolinha colorida.
+class SeloAberto extends StatelessWidget {
+  const SeloAberto({super.key, required this.aberto});
+  final bool aberto;
+
+  @override
+  Widget build(BuildContext context) {
+    final cor = aberto ? AppColors.sucesso : AppColors.erro;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: cor.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: cor, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            aberto ? 'Aberto agora' : 'Fechado agora',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Nota com estrela dourada.
+class NotaEstrela extends StatelessWidget {
+  const NotaEstrela({super.key, required this.nota, this.avaliacoes});
+  final double nota;
+  final int? avaliacoes;
+
+  @override
+  Widget build(BuildContext context) {
+    if (nota <= 0) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.star, color: AppColors.ambar, size: 18),
+        const SizedBox(width: 4),
+        Text(
+          formatarNota(nota),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        if (avaliacoes != null)
+          Text(
+            ' ($avaliacoes avaliações)',
+            style: const TextStyle(color: AppColors.cinza),
+          ),
+      ],
+    );
+  }
+}
+
+/// Centraliza o conteúdo em telas largas (web) com largura de app.
+class ConteudoCentral extends StatelessWidget {
+  const ConteudoCentral({super.key, required this.child, this.largura = 560});
+  final Widget child;
+  final double largura;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: largura),
+        child: child,
+      ),
     );
   }
 }

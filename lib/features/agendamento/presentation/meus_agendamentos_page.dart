@@ -6,7 +6,10 @@ import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
 import '../../../data/models.dart';
 import '../domain/agenda.dart';
+import 'agendar_page.dart';
 
+/// Agendamentos do cliente, identificados pelo nome/WhatsApp
+/// guardados no aparelho (sem cadastro pesado).
 class MeusAgendamentosPage extends StatelessWidget {
   const MeusAgendamentosPage({super.key});
 
@@ -14,69 +17,136 @@ class MeusAgendamentosPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.watch<AppCubit>();
     final repo = cubit.repo;
-    final nome = cubit.state.usuarioNome ?? 'Você (demo)';
+    final nome = cubit.state.clienteNome;
+    final telefone = cubit.state.clienteTelefone;
 
     final itens = <(Barbearia, Agendamento)>[];
     for (final b in repo.barbearias()) {
       for (final a in repo.agendamentos(b.id)) {
-        if (a.clienteNome == nome) itens.add((b, a));
+        final ehMeu = (telefone != null &&
+                telefone.isNotEmpty &&
+                a.clienteTelefone == telefone) ||
+            (nome != null && a.clienteNome == nome) ||
+            (nome == null && a.clienteNome == 'Você (demo)');
+        if (ehMeu) itens.add((b, a));
       }
     }
     itens.sort((x, y) => x.$2.inicio.compareTo(y.$2.inicio));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Meus agendamentos')),
-      body: itens.isEmpty
-          ? const Center(
-              child: Text(
-                'Nenhum agendamento ainda.\nEscolha uma barbearia e agende.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.cinza),
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              children: [
-                for (final (barbearia, ag) in itens)
-                  Card(
-                    child: ListTile(
-                      leading: AvatarIniciais(nome: barbearia.nome),
-                      title: Text(
-                        '${repo.servicos(barbearia.id).where((s) => s.id == ag.servicoId).primeiroOuNulo?.nome ?? 'Serviço'}'
-                        ' · ${barbearia.nome}',
+      body: ConteudoCentral(
+        child: itens.isEmpty
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.event_note,
+                        size: 56,
+                        color: AppColors.dourado,
                       ),
-                      subtitle: Text(
-                        '${formatarData(ag.inicio)} às '
-                        '${formatarHora(ag.inicio)}'
-                        '${ag.status == StatusAgendamento.cancelado ? ' · cancelado' : ''}',
+                      SizedBox(height: AppSpacing.md),
+                      Text(
+                        'Nenhum agendamento ainda',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                      trailing: ag.status == StatusAgendamento.confirmado
-                          ? TextButton(
-                              onPressed: podeCancelar(
-                                agendamento: ag,
-                                barbearia: barbearia,
-                              )
-                                  ? () {
-                                      repo.cancelarAgendamento(ag.id);
-                                      cubit.recarregar();
-                                    }
-                                  : null,
-                              child: const Text('Cancelar'),
-                            )
-                          : null,
-                    ),
-                  ),
-                const Padding(
-                  padding: EdgeInsets.only(top: AppSpacing.md),
-                  child: Text(
-                    'O cancelamento respeita a antecedência definida '
-                    'por cada barbearia. Para remarcar, cancele e '
-                    'agende um novo horário.',
-                    style: TextStyle(color: AppColors.cinza),
+                      SizedBox(height: 6),
+                      Text(
+                        'Abra o link da sua barbearia e escolha '
+                        'um horário.',
+                        style: TextStyle(color: AppColors.cinza),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              )
+            : ListView(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                children: [
+                  for (final (barbearia, ag) in itens)
+                    Card(
+                      child: ListTile(
+                        leading: AvatarNavalha(
+                          nome: barbearia.nome,
+                          fotoUrl: barbearia.fotoUrl,
+                        ),
+                        title: Text(
+                          '${repo.servicos(barbearia.id).where((s) => s.id == ag.servicoId).primeiroOuNulo?.nome ?? 'Serviço'}'
+                          ' · ${barbearia.nome}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${formatarDataLonga(ag.inicio)} às '
+                          '${formatarHora(ag.inicio)}'
+                          '${ag.status == StatusAgendamento.cancelado ? ' · cancelado' : ''}',
+                        ),
+                        trailing: ag.status == StatusAgendamento.confirmado
+                            ? PopupMenuButton<String>(
+                                onSelected: (acao) {
+                                  if (!podeCancelar(
+                                    agendamento: ag,
+                                    barbearia: barbearia,
+                                  )) {
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Cancelamento pelo app até '
+                                          '${barbearia.antecedenciaCancelamentoHoras}h '
+                                          'antes. Fale com a barbearia.',
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  repo.cancelarAgendamento(ag.id);
+                                  cubit.recarregar();
+                                  if (acao == 'remarcar') {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => AgendarPage(
+                                          barbeariaId: barbearia.id,
+                                          servicoInicialId: ag.servicoId,
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: 'remarcar',
+                                    child: Text('Remarcar'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'cancelar',
+                                    child: Text('Cancelar'),
+                                  ),
+                                ],
+                              )
+                            : null,
+                      ),
+                    ),
+                  const Padding(
+                    padding: EdgeInsets.only(top: AppSpacing.md),
+                    child: Text(
+                      'O cancelamento respeita a antecedência definida '
+                      'por cada barbearia. Lembrete 1 dia e 2 horas '
+                      'antes do horário.',
+                      style: TextStyle(color: AppColors.cinza),
+                    ),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ import 'models.dart';
 /// Firestore atrás desta mesma interface (docs/ambientes.md).
 abstract class Repositorio {
   List<Barbearia> barbearias();
+  Barbearia? barbeariaPorSlug(String slug);
   List<Barbeiro> barbeiros(String barbeariaId);
   List<Servico> servicos(String barbeariaId);
   List<Agendamento> agendamentos(String barbeariaId);
@@ -16,6 +17,7 @@ abstract class Repositorio {
     required String clienteNome,
     required DateTime inicio,
     required int duracaoMinutos,
+    String clienteTelefone = '',
     bool manual = false,
   });
 
@@ -23,14 +25,32 @@ abstract class Repositorio {
   Barbeiro adicionarBarbeiro(String barbeariaId, String nome);
   Servico salvarServico(Servico servico);
   void atualizarBarbearia(Barbearia barbearia);
+
+  /// Cadastro de nova barbearia (dono criando conta): cria a
+  /// barbearia, o dono como primeiro barbeiro e serviços padrão.
+  Barbearia criarBarbearia({
+    required String nomeBarbearia,
+    required String nomeDono,
+  });
 }
 
-Map<int, List<(int, int)>> _jornadaPadrao() {
+Map<int, List<(int, int)>> jornadaPadrao() {
   // Seg a sex 9h-12h e 13h-19h; sábado 8h-16h; domingo fechado.
   return {
     for (var d = 1; d <= 5; d++) d: [(9 * 60, 12 * 60), (13 * 60, 19 * 60)],
     6: [(8 * 60, 16 * 60)],
   };
+}
+
+String _slugificar(String nome) {
+  const acentos = {
+    'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'é': 'e', 'ê': 'e',
+    'í': 'i', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ú': 'u', 'ç': 'c',
+  };
+  var s = nome.toLowerCase();
+  acentos.forEach((k, v) => s = s.replaceAll(k, v));
+  s = s.replaceAll(RegExp(r'[^a-z0-9]+'), '');
+  return s.isEmpty ? 'barbearia' : s;
 }
 
 class RepositorioSeed implements Repositorio {
@@ -50,6 +70,7 @@ class RepositorioSeed implements Repositorio {
         barbeiroId: 'bar1',
         servicoId: 's1',
         clienteNome: 'Carlos M.',
+        clienteTelefone: '(31) 98888-1111',
         inicio: em(0, 10, 0),
         fim: em(0, 10, 30),
       ),
@@ -62,21 +83,65 @@ class RepositorioSeed implements Repositorio {
         inicio: em(1, 14, 0),
         fim: em(1, 14, 50),
       ),
+      Agendamento(
+        id: 'ag3',
+        barbeariaId: 'b1',
+        barbeiroId: 'bar2',
+        servicoId: 's2',
+        clienteNome: 'Pedro H.',
+        clienteTelefone: '(31) 97777-2222',
+        inicio: em(0, 11, 0),
+        fim: em(0, 11, 20),
+      ),
+      Agendamento(
+        id: 'ag4',
+        barbeariaId: 'b1',
+        barbeiroId: 'bar2',
+        servicoId: 's1',
+        clienteNome: 'Lucas R.',
+        clienteTelefone: '(31) 96666-3333',
+        inicio: em(0, 15, 40),
+        fim: em(0, 16, 10),
+      ),
     ]);
   }
 
   final List<Barbearia> _barbearias = [
     const Barbearia(
       id: 'b1',
-      nome: 'Barbearia do Zé',
+      nome: 'Dom Corte',
+      slug: 'domcorte',
       bairro: 'Centro',
       cidade: 'Juatuba',
+      endereco: 'Rua das Palmeiras, 123 · Centro, Juatuba',
+      descricao:
+          'Barbearia clássica com navalha quente, cerveja gelada e '
+          'horário garantido. Chegue 5 min antes e relaxe.',
+      nota: 4.9,
+      avaliacoes: 312,
+      capaUrl:
+          'https://images.unsplash.com/photo-1585747860715-2ba37e788b70'
+          '?auto=format&fit=crop&w=1400&q=80',
+      fotoUrl:
+          'https://images.unsplash.com/photo-1503951914875-452162b0f3f1'
+          '?auto=format&fit=crop&w=400&q=80',
     ),
     const Barbearia(
       id: 'b2',
       nome: 'Studio Navalha de Ouro',
+      slug: 'navalhadeouro',
       bairro: 'Satélite',
       cidade: 'Juatuba',
+      endereco: 'Av. Satélite, 456 · Satélite, Juatuba',
+      descricao: 'Cortes modernos, degradê e barba desenhada.',
+      nota: 4.8,
+      avaliacoes: 187,
+      capaUrl:
+          'https://images.unsplash.com/photo-1621605815971-fbc98d665033'
+          '?auto=format&fit=crop&w=1400&q=80',
+      fotoUrl:
+          'https://images.unsplash.com/photo-1599351431202-1e0f0137899a'
+          '?auto=format&fit=crop&w=400&q=80',
     ),
   ];
 
@@ -84,44 +149,90 @@ class RepositorioSeed implements Repositorio {
     Barbeiro(
       id: 'bar1',
       barbeariaId: 'b1',
-      nome: 'Zé Carlos',
+      nome: 'Dom Ferreira',
       papel: Papel.dono,
-      jornada: _jornadaPadrao(),
+      nota: 5.0,
+      especialidade: 'Navalha e clássicos',
+      fotoUrl:
+          'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d'
+          '?auto=format&fit=crop&w=400&q=80',
+      jornada: jornadaPadrao(),
     ),
     Barbeiro(
       id: 'bar2',
       barbeariaId: 'b1',
       nome: 'Rafael Souza',
-      jornada: _jornadaPadrao(),
+      nota: 4.9,
+      especialidade: 'Degradê e freestyle',
+      fotoUrl:
+          'https://images.unsplash.com/photo-1500648767791-00dcc994a43e'
+          '?auto=format&fit=crop&w=400&q=80',
+      jornada: jornadaPadrao(),
     ),
     Barbeiro(
       id: 'bar3',
+      barbeariaId: 'b1',
+      nome: 'Thiago Lima',
+      nota: 4.8,
+      especialidade: 'Barba e pigmentação',
+      fotoUrl:
+          'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e'
+          '?auto=format&fit=crop&w=400&q=80',
+      jornada: jornadaPadrao(),
+    ),
+    Barbeiro(
+      id: 'bar4',
       barbeariaId: 'b2',
       nome: 'Marina Alves',
       papel: Papel.dono,
-      jornada: _jornadaPadrao(),
+      nota: 4.9,
+      especialidade: 'Cortes modernos',
+      fotoUrl:
+          'https://images.unsplash.com/photo-1494790108377-be9c29b29330'
+          '?auto=format&fit=crop&w=400&q=80',
+      jornada: jornadaPadrao(),
     ),
   ];
 
   final List<Servico> _servicos = [
     const Servico(
-        id: 's1', barbeariaId: 'b1', nome: 'Corte', duracaoMinutos: 30, preco: 35),
+      id: 's1',
+      barbeariaId: 'b1',
+      nome: 'Corte',
+      duracaoMinutos: 30,
+      preco: 35,
+      descricao: 'Tesoura ou máquina, finalização com pomada.',
+    ),
     const Servico(
-        id: 's2', barbeariaId: 'b1', nome: 'Barba', duracaoMinutos: 20, preco: 25),
+      id: 's2',
+      barbeariaId: 'b1',
+      nome: 'Barba',
+      duracaoMinutos: 20,
+      preco: 25,
+      descricao: 'Toalha quente e navalha.',
+    ),
     const Servico(
-        id: 's3',
-        barbeariaId: 'b1',
-        nome: 'Corte + Barba',
-        duracaoMinutos: 50,
-        preco: 55),
+      id: 's3',
+      barbeariaId: 'b1',
+      nome: 'Corte + Barba',
+      duracaoMinutos: 50,
+      preco: 55,
+      descricao: 'O combo completo da casa.',
+    ),
     const Servico(
-        id: 's4', barbeariaId: 'b2', nome: 'Corte', duracaoMinutos: 30, preco: 40),
+      id: 's4',
+      barbeariaId: 'b2',
+      nome: 'Corte',
+      duracaoMinutos: 30,
+      preco: 40,
+    ),
     const Servico(
-        id: 's5',
-        barbeariaId: 'b2',
-        nome: 'Corte + Barba',
-        duracaoMinutos: 50,
-        preco: 65),
+      id: 's5',
+      barbeariaId: 'b2',
+      nome: 'Corte + Barba',
+      duracaoMinutos: 50,
+      preco: 65,
+    ),
   ];
 
   final List<Agendamento> _agendamentos = [];
@@ -129,6 +240,10 @@ class RepositorioSeed implements Repositorio {
 
   @override
   List<Barbearia> barbearias() => List.unmodifiable(_barbearias);
+
+  @override
+  Barbearia? barbeariaPorSlug(String slug) =>
+      _barbearias.where((b) => b.slug == slug.toLowerCase()).primeiroOuNulo;
 
   @override
   List<Barbeiro> barbeiros(String barbeariaId) =>
@@ -151,6 +266,7 @@ class RepositorioSeed implements Repositorio {
     required String clienteNome,
     required DateTime inicio,
     required int duracaoMinutos,
+    String clienteTelefone = '',
     bool manual = false,
   }) {
     final ag = Agendamento(
@@ -159,6 +275,7 @@ class RepositorioSeed implements Repositorio {
       barbeiroId: barbeiroId,
       servicoId: servicoId,
       clienteNome: clienteNome,
+      clienteTelefone: clienteTelefone,
       inicio: inicio,
       fim: inicio.add(Duration(minutes: duracaoMinutos)),
       manual: manual,
@@ -182,7 +299,7 @@ class RepositorioSeed implements Repositorio {
       id: 'bar${_seq++}',
       barbeariaId: barbeariaId,
       nome: nome,
-      jornada: _jornadaPadrao(),
+      jornada: jornadaPadrao(),
     );
     _barbeiros.add(b);
     return b;
@@ -203,5 +320,56 @@ class RepositorioSeed implements Repositorio {
   void atualizarBarbearia(Barbearia barbearia) {
     final i = _barbearias.indexWhere((b) => b.id == barbearia.id);
     if (i >= 0) _barbearias[i] = barbearia;
+  }
+
+  @override
+  Barbearia criarBarbearia({
+    required String nomeBarbearia,
+    required String nomeDono,
+  }) {
+    final id = 'b${_seq++}';
+    var slug = _slugificar(nomeBarbearia);
+    if (_barbearias.any((b) => b.slug == slug)) slug = '$slug${_seq++}';
+    final barbearia = Barbearia(
+      id: id,
+      nome: nomeBarbearia.trim(),
+      slug: slug,
+      bairro: 'Centro',
+      cidade: 'Sua cidade',
+      endereco: 'Endereço a configurar na gestão',
+      descricao: 'Barbearia recém-criada no Navalha.',
+      capaUrl:
+          'https://images.unsplash.com/photo-1585747860715-2ba37e788b70'
+          '?auto=format&fit=crop&w=1400&q=80',
+    );
+    _barbearias.add(barbearia);
+    _barbeiros.add(Barbeiro(
+      id: 'bar${_seq++}',
+      barbeariaId: id,
+      nome: nomeDono.trim(),
+      papel: Papel.dono,
+      jornada: jornadaPadrao(),
+    ));
+    _servicos.addAll([
+      Servico(
+          id: 's${_seq++}',
+          barbeariaId: id,
+          nome: 'Corte',
+          duracaoMinutos: 30,
+          preco: 35),
+      Servico(
+          id: 's${_seq++}',
+          barbeariaId: id,
+          nome: 'Barba',
+          duracaoMinutos: 20,
+          preco: 25),
+      Servico(
+          id: 's${_seq++}',
+          barbeariaId: id,
+          nome: 'Corte + Barba',
+          duracaoMinutos: 50,
+          preco: 55),
+    ]);
+    return barbearia;
   }
 }

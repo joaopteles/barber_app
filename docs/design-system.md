@@ -27,7 +27,7 @@ Regras:
 
 ## Tipografia
 
-Fonte padrão do Material 3 (Roboto no Android/web) no MVP. Escala:
+Redesign aprovado em 28/12/2026: **Bebas Neue** nos títulos (caixa alta, espaçada) e **Manrope** no corpo, via `google_fonts`, com fotos de barbearia (capa da página pública, avatar do barbeiro) e fallback em gradiente grafite/dourado. Escala:
 
 | Estilo | Tamanho/peso | Uso |
 |---|---|---|

@@ -8,39 +8,52 @@ Legenda: ✅ feito · 🔨 MVP atual (em construção) · ⏳ próximo · 💤 f
 
 Fundação + fluxo principal rodando com seed em memória (sem Firebase ainda).
 
-### 1. Fundação do projeto 🔨
+> **Redesign aprovado em 28/12/2026** (protótipo clicável validado pelo João:
+> "bem melhor") e portado para o app real: identidade grafite+dourado com
+> Bebas Neue/Manrope e fotos; cliente entra pelo **link da barbearia**
+> (`/b/<slug>`, ex. `/b/domcorte`) direto na página dela (capa, nota,
+> endereço, aberto/fechado) → serviço → barbeiro ou "qualquer um" →
+> horários livres → nome+WhatsApp sem cadastro pesado → confirmação
+> (pagamento no local, adicionar ao calendário, remarcar/cancelar,
+> lembrete 1d+2h). Dono: painel do dia (faturamento previsto, próximo
+> cliente, agenda por barbeiro), aba Meu link (copiar/QR/estatísticas) e
+> Gestão. Cadastro/login do dono funcionando com autenticação fake
+> persistida no aparelho, atrás de `AuthRepository`, pronta para trocar
+> pelo Firebase Auth quando as configs chegarem.
+
+### 1. Fundação do projeto ✅
 Base do template `joaopteles/base-project-flutter`, Clean Architecture por feature + Cubit, design system grafite+dourado, ambientes QA/prod via `--dart-define`, CI/CD GitHub Actions → GitHub Pages.
 
 **Aceite:** app web abre em QA, `flutter analyze` e testes passam no CI, deploy no Pages funciona.
 
-### 2. Seed e repositórios fake 🔨
+### 2. Seed e repositórios fake ✅
 Barbearia de exemplo com serviços (corte 30 min, barba 20 min, combo 50 min), barbeiros com jornada e agendamentos de exemplo, atrás das interfaces de repositório.
 
 **Aceite:** telas consomem só interfaces; trocar fake por Firestore depois não muda presentation/domain.
 
-### 3. Fluxo de agendamento do cliente 🔨
+### 3. Fluxo de agendamento do cliente ✅
 Serviço → barbeiro → horários livres (jornada − agendamentos − duração) → confirmação com resumo e "pagamento no local".
 
 **Aceite:** não é possível escolher horário ocupado nem horário que estoura o fim da jornada/pausa; confirmação grava o agendamento (em memória) e ele some dos horários livres.
 
-### 4. Agenda do dono/barbeiro 🔨
+### 4. Agenda do dono/barbeiro ✅
 Visão do dia por barbeiro, com agendamentos em ordem, serviço, cliente e status.
 
 **Aceite:** agendamento feito no fluxo do cliente aparece na agenda; cancelar libera o horário.
 
-### 5. PWA instalável 🔨
+### 5. PWA instalável ✅
 Manifest, ícones e botão "Instalar app" estilo Santander (banner dispensável via `beforeinstallprompt`; instrução manual no iOS).
 
 **Aceite:** Chrome oferece instalação; banner some após instalar/dispensar e não volta a cada visita.
 
 ## Próximas ⏳
 
-### 6. Gestão da barbearia (dono)
+### 6. Gestão da barbearia (dono) ✅
 CRUD de serviços (nome, duração, preço), cadastro de barbeiros, jornada por barbeiro/dia, antecedência de cancelamento configurável.
 
 **Aceite:** dono cria serviço e barbeiro novos e eles aparecem no fluxo do cliente sem reiniciar o app.
 
-### 7. Cancelamento e remarcação pelo cliente
+### 7. Cancelamento e remarcação pelo cliente ✅
 Dentro da antecedência configurada pelo dono; fora dela, só falando com a barbearia.
 
 **Aceite:** cancelar dentro do prazo libera o horário; fora do prazo, a ação é bloqueada com mensagem clara do motivo.
@@ -50,12 +63,12 @@ Dono/barbeiro lança agendamento de cliente sem conta (nome + telefone).
 
 **Aceite:** agendamento manual ocupa o horário igual ao do cliente e aparece na agenda com origem identificada.
 
-### 9. Firebase Auth + Firestore
+### 9. Firebase Auth + Firestore 🔨 (aguardando configs)
 Criar projetos QA/prod (passo a passo em [ambientes.md](ambientes.md)), login, repositórios Firestore substituindo os fake, regras de segurança publicadas e testadas.
 
 **Aceite:** dois dispositivos veem a mesma agenda; usuário de uma barbearia não acessa dados de outra (teste de regra); QA e prod não se misturam.
 
-### 10. Link compartilhável
+### 10. Link compartilhável ✅
 `slug` da barbearia gerando link direto para o agendamento, com botão de compartilhar/copiar.
 
 **Aceite:** abrir o link sem login cai no fluxo daquela barbearia; link de barbearia inexistente mostra erro amigável.
@@ -65,7 +78,7 @@ Plano a partir de R$ 39,90/mês subindo por barbeiro, teste grátis, cobrança p
 
 **Aceite:** barbearia com assinatura inativa não recebe agendamento novo nem gerencia; regularizar destrava tudo com os dados intactos.
 
-### 12. Resumo do dia e comissão
+### 12. Resumo do dia e comissão ✅
 Tela do dono: agendamentos do dia, faturamento previsto, comissão % por barbeiro.
 
 **Aceite:** números batem com os agendamentos concluídos do dia; comissão usa o % cadastrado de cada barbeiro.

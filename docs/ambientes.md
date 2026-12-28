@@ -2,7 +2,7 @@
 
 Dois ambientes: **QA** (teste, dados descartáveis) e **produção** (barbearias reais). A seleção é por `--dart-define`, sem arquivo de configuração commitado com chave.
 
-> **Estado atual: não existem projetos Firebase nem chaves.** O MVP roda com seed em memória. Este documento é o passo a passo para quando os projetos forem criados — nada aqui é uma integração pronta.
+> **Estado atual: projetos `navalha-qa`/`navalha-prod` em criação; configs ainda não plugadas.** O app roda com seed em memória e autenticação fake persistida no aparelho (`AuthRepositoryFake`), atrás das interfaces `AuthRepository` e `Repositorio`. Quando as configs chegarem, a troca é: criar `AuthRepositoryFirebase` + `RepositorioFirestore`, passar as defines abaixo no build (local e secrets do GitHub Actions) e trocar as instâncias em `lib/main.dart` — nenhuma tela muda.
 
 ## Como o app escolhe o ambiente
 

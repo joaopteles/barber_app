@@ -17,7 +17,13 @@ class Barbearia {
     required this.nome,
     required this.bairro,
     required this.cidade,
+    this.slug = '',
+    this.endereco = '',
+    this.descricao = '',
+    this.nota = 0,
+    this.avaliacoes = 0,
     this.fotoUrl,
+    this.capaUrl,
     this.antecedenciaCancelamentoHoras = 2,
     this.statusAssinatura = StatusAssinatura.teste,
   });
@@ -26,14 +32,24 @@ class Barbearia {
   final String nome;
   final String bairro;
   final String cidade;
+
+  /// Identificador do link público: `navalha.app/b/<slug>`.
+  final String slug;
+  final String endereco;
+  final String descricao;
+  final double nota;
+  final int avaliacoes;
   final String? fotoUrl;
+  final String? capaUrl;
 
   /// Antecedência mínima (horas) para o cliente cancelar/remarcar.
-  /// Configurável pelo dono na gestão.
   final int antecedenciaCancelamentoHoras;
   final StatusAssinatura statusAssinatura;
 
-  bool get assinaturaLiberada => statusAssinatura != StatusAssinatura.inadimplente;
+  bool get assinaturaLiberada =>
+      statusAssinatura != StatusAssinatura.inadimplente;
+
+  String get linkPublico => 'navalha.app/b/${slug.isEmpty ? id : slug}';
 
   Barbearia copyWith({
     int? antecedenciaCancelamentoHoras,
@@ -44,7 +60,13 @@ class Barbearia {
       nome: nome,
       bairro: bairro,
       cidade: cidade,
+      slug: slug,
+      endereco: endereco,
+      descricao: descricao,
+      nota: nota,
+      avaliacoes: avaliacoes,
       fotoUrl: fotoUrl,
+      capaUrl: capaUrl,
       antecedenciaCancelamentoHoras:
           antecedenciaCancelamentoHoras ?? this.antecedenciaCancelamentoHoras,
       statusAssinatura: statusAssinatura ?? this.statusAssinatura,
@@ -60,6 +82,9 @@ class Barbeiro {
     this.papel = Papel.barbeiro,
     this.comissaoPercentual = 50,
     this.jornada = const {},
+    this.fotoUrl,
+    this.nota = 0,
+    this.especialidade = '',
   });
 
   final String id;
@@ -67,9 +92,12 @@ class Barbeiro {
   final String nome;
   final Papel papel;
   final int comissaoPercentual;
+  final String? fotoUrl;
+  final double nota;
+  final String especialidade;
 
   /// Jornada por dia da semana (1=segunda ... 7=domingo):
-  /// lista de intervalos [início, fim] em minutos desde a meia-noite.
+  /// intervalos [início, fim] em minutos desde a meia-noite.
   final Map<int, List<(int, int)>> jornada;
 }
 
@@ -80,6 +108,7 @@ class Servico {
     required this.nome,
     required this.duracaoMinutos,
     required this.preco,
+    this.descricao = '',
   });
 
   final String id;
@@ -87,6 +116,7 @@ class Servico {
   final String nome;
   final int duracaoMinutos;
   final double preco;
+  final String descricao;
 
   Servico copyWith({String? nome, int? duracaoMinutos, double? preco}) {
     return Servico(
@@ -95,6 +125,7 @@ class Servico {
       nome: nome ?? this.nome,
       duracaoMinutos: duracaoMinutos ?? this.duracaoMinutos,
       preco: preco ?? this.preco,
+      descricao: descricao,
     );
   }
 }
@@ -108,6 +139,7 @@ class Agendamento {
     required this.clienteNome,
     required this.inicio,
     required this.fim,
+    this.clienteTelefone = '',
     this.status = StatusAgendamento.confirmado,
     this.manual = false,
   });
@@ -117,6 +149,7 @@ class Agendamento {
   final String barbeiroId;
   final String servicoId;
   final String clienteNome;
+  final String clienteTelefone;
   final DateTime inicio;
   final DateTime fim;
   final StatusAgendamento status;
@@ -131,6 +164,7 @@ class Agendamento {
       barbeiroId: barbeiroId,
       servicoId: servicoId,
       clienteNome: clienteNome,
+      clienteTelefone: clienteTelefone,
       inicio: inicio,
       fim: fim,
       status: status ?? this.status,
@@ -139,11 +173,18 @@ class Agendamento {
   }
 }
 
-/// Preço da assinatura da barbearia: base inclui o dono;
-/// cada barbeiro adicional soma. Ver docs/monetizacao.md.
+/// Preço da assinatura: base inclui o dono; cada barbeiro adicional soma.
 double precoAssinatura({required int totalBarbeiros}) {
   const base = 39.90;
   const adicional = 14.90;
   final extras = totalBarbeiros > 1 ? totalBarbeiros - 1 : 0;
   return base + extras * adicional;
+}
+
+/// Aberto agora? Qualquer barbeiro em jornada = barbearia aberta.
+bool barbeariaAberta(List<Barbeiro> equipe, {DateTime? agora}) {
+  final a = agora ?? DateTime.now();
+  final minutos = a.hour * 60 + a.minute;
+  return equipe.any((b) => (b.jornada[a.weekday] ?? const [])
+      .any((i) => minutos >= i.$1 && minutos < i.$2));
 }
