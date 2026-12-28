@@ -1,0 +1,92 @@
+# Roadmap — Navalha
+
+Features em ordem, **uma por vez**, cada uma fechando com critério de aceite e teste. Não começar a próxima com a anterior pela metade.
+
+Legenda: ✅ feito · 🔨 MVP atual (em construção) · ⏳ próximo · 💤 futuro
+
+## MVP atual 🔨
+
+Fundação + fluxo principal rodando com seed em memória (sem Firebase ainda).
+
+### 1. Fundação do projeto 🔨
+Base do template `joaopteles/base-project-flutter`, Clean Architecture por feature + Cubit, design system grafite+dourado, ambientes QA/prod via `--dart-define`, CI/CD GitHub Actions → GitHub Pages.
+
+**Aceite:** app web abre em QA, `flutter analyze` e testes passam no CI, deploy no Pages funciona.
+
+### 2. Seed e repositórios fake 🔨
+Barbearia de exemplo com serviços (corte 30 min, barba 20 min, combo 50 min), barbeiros com jornada e agendamentos de exemplo, atrás das interfaces de repositório.
+
+**Aceite:** telas consomem só interfaces; trocar fake por Firestore depois não muda presentation/domain.
+
+### 3. Fluxo de agendamento do cliente 🔨
+Serviço → barbeiro → horários livres (jornada − agendamentos − duração) → confirmação com resumo e "pagamento no local".
+
+**Aceite:** não é possível escolher horário ocupado nem horário que estoura o fim da jornada/pausa; confirmação grava o agendamento (em memória) e ele some dos horários livres.
+
+### 4. Agenda do dono/barbeiro 🔨
+Visão do dia por barbeiro, com agendamentos em ordem, serviço, cliente e status.
+
+**Aceite:** agendamento feito no fluxo do cliente aparece na agenda; cancelar libera o horário.
+
+### 5. PWA instalável 🔨
+Manifest, ícones e botão "Instalar app" estilo Santander (banner dispensável via `beforeinstallprompt`; instrução manual no iOS).
+
+**Aceite:** Chrome oferece instalação; banner some após instalar/dispensar e não volta a cada visita.
+
+## Próximas ⏳
+
+### 6. Gestão da barbearia (dono)
+CRUD de serviços (nome, duração, preço), cadastro de barbeiros, jornada por barbeiro/dia, antecedência de cancelamento configurável.
+
+**Aceite:** dono cria serviço e barbeiro novos e eles aparecem no fluxo do cliente sem reiniciar o app.
+
+### 7. Cancelamento e remarcação pelo cliente
+Dentro da antecedência configurada pelo dono; fora dela, só falando com a barbearia.
+
+**Aceite:** cancelar dentro do prazo libera o horário; fora do prazo, a ação é bloqueada com mensagem clara do motivo.
+
+### 8. Agendamento manual
+Dono/barbeiro lança agendamento de cliente sem conta (nome + telefone).
+
+**Aceite:** agendamento manual ocupa o horário igual ao do cliente e aparece na agenda com origem identificada.
+
+### 9. Firebase Auth + Firestore
+Criar projetos QA/prod (passo a passo em [ambientes.md](ambientes.md)), login, repositórios Firestore substituindo os fake, regras de segurança publicadas e testadas.
+
+**Aceite:** dois dispositivos veem a mesma agenda; usuário de uma barbearia não acessa dados de outra (teste de regra); QA e prod não se misturam.
+
+### 10. Link compartilhável
+`slug` da barbearia gerando link direto para o agendamento, com botão de compartilhar/copiar.
+
+**Aceite:** abrir o link sem login cai no fluxo daquela barbearia; link de barbearia inexistente mostra erro amigável.
+
+### 11. Assinatura e bloqueio
+Plano a partir de R$ 39,90/mês subindo por barbeiro, teste grátis, cobrança por loja e/ou link web, bloqueio por inadimplência sem apagar dados (ver [monetizacao.md](monetizacao.md)).
+
+**Aceite:** barbearia com assinatura inativa não recebe agendamento novo nem gerencia; regularizar destrava tudo com os dados intactos.
+
+### 12. Resumo do dia e comissão
+Tela do dono: agendamentos do dia, faturamento previsto, comissão % por barbeiro.
+
+**Aceite:** números batem com os agendamentos concluídos do dia; comissão usa o % cadastrado de cada barbeiro.
+
+## Futuro 💤
+
+### 13. Lembrete push (FCM)
+Push 1 dia e 2 horas antes do horário, para cliente e barbeiro.
+
+**Aceite:** lembrete chega nos dois momentos; cancelar o agendamento cancela os lembretes.
+
+### 14. Lista de espera
+Dia cheio: cliente entra na fila; vagou horário, é avisado.
+
+**Aceite:** cancelamento dispara aviso para o primeiro da fila do dia/barbeiro.
+
+### 15. Lojas (Android/iOS)
+Builds assinados, assinatura via loja, publicação. White-label continua fora.
+
+**Aceite:** app aprovado nas duas lojas com a mesma base de código do PWA.
+
+## Fora do roadmap
+
+Estoque, comanda/PDV, fiscal, clube de assinatura do cliente, marketplace e white-label nas lojas — ver [benchmark.md](benchmark.md).
