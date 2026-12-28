@@ -1,0 +1,67 @@
+rules_version = '2';
+
+// Regras do Navalha (MVP). Publicar nos DOIS projetos:
+// console Firebase → Firestore Database → Regras → colar e publicar
+// (navalha-qa e navalha-prod-485b0). Sem isso, o Firestore em modo
+// produção nega tudo e o app cai para dados de demonstração.
+//
+// Modelo: catálogo público (página da barbearia pelo link),
+// agendamento criado pelo cliente sem conta, gestão só do dono
+// autenticado vinculado à barbearia (users/{uid}.barbeariaId).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logado() {
+      return request.auth != null;
+    }
+
+    function minhaBarbeariaId() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid))
+        .data.barbeariaId;
+    }
+
+    function donoDe(barbeariaId) {
+      return logado() && minhaBarbeariaId() == barbeariaId;
+    }
+
+    // Perfil do dono/barbeiro: só o próprio usuário.
+    match /users/{uid} {
+      allow read, write: if logado() && request.auth.uid == uid;
+    }
+
+    // Página pública da barbearia: leitura livre (link divulgado),
+    // escrita do dono vinculado ou de usuário logado criando a sua.
+    match /barbearias/{barbeariaId} {
+      allow read: if true;
+      allow create: if logado();
+      allow update, delete: if donoDe(barbeariaId);
+    }
+
+    match /barbeiros/{barbeiroId} {
+      allow read: if true;
+      allow create: if logado();
+      allow update, delete: if donoDe(resource.data.barbeariaId);
+    }
+
+    match /servicos/{servicoId} {
+      allow read: if true;
+      allow create: if logado();
+      allow update, delete: if donoDe(resource.data.barbeariaId);
+    }
+
+    // Cliente agenda sem conta e pode cancelar/remarcar (só muda o
+    // status). Leitura pública no MVP para a agenda/horários livres;
+    // endurecer depois (ex.: Cloud Function para horários livres sem
+    // expor nome/telefone de outros clientes).
+    match /agendamentos/{agendamentoId} {
+      allow read: if true;
+      allow create: if request.resource.data.status == 'confirmado'
+        && request.resource.data.clienteNome is string
+        && request.resource.data.clienteNome.size() > 1;
+      allow update: if donoDe(resource.data.barbeariaId)
+        || request.resource.data.diff(resource.data)
+             .affectedKeys().hasOnly(['status']);
+      allow delete: if donoDe(resource.data.barbeariaId);
+    }
+  }
+}

@@ -1,6 +1,15 @@
+import 'package:firebase_core/firebase_core.dart';
+
 /// Ambiente do app, definido em tempo de build:
 /// `flutter run --dart-define=ENVIRONMENT=qa` (ou `prod`).
 /// Sem a flag, assume QA para nunca cair em produção por acidente.
+///
+/// Configs web do Firebase (criadas 28/12/2026, plano Spark):
+/// QA = projeto `navalha-qa`; produção = `navalha-prod-485b0`
+/// (`navalha-prod` já estava em uso). A apiKey web identifica o
+/// projeto, não é segredo de servidor — quem protege os dados são
+/// as regras do Firestore (firestore.rules) e o Auth. Qualquer
+/// valor pode ser sobrescrito por --dart-define.
 enum AppEnvironment { qa, prod }
 
 class Env {
@@ -13,18 +22,41 @@ class Env {
   static bool get isProd => current == AppEnvironment.prod;
   static String get label => isProd ? 'PROD' : 'QA';
 
-  // Config do Firebase por ambiente (preencher via --dart-define quando os
-  // projetos QA/prod existirem; ver docs/ambientes.md). Sem config, o app
-  // roda com dados seed em memória.
-  static const String firebaseApiKey =
+  static const String _apiKeyDefine =
       String.fromEnvironment('FIREBASE_API_KEY');
-  static const String firebaseProjectId =
+  static const String _projectIdDefine =
       String.fromEnvironment('FIREBASE_PROJECT_ID');
-  static const String firebaseAppId =
-      String.fromEnvironment('FIREBASE_APP_ID');
+  static const String _appIdDefine = String.fromEnvironment('FIREBASE_APP_ID');
 
-  static bool get hasFirebaseConfig =>
-      firebaseApiKey.isNotEmpty &&
-      firebaseProjectId.isNotEmpty &&
-      firebaseAppId.isNotEmpty;
+  static bool get hasFirebaseConfig => true;
+
+  static FirebaseOptions get firebaseOptions {
+    if (isProd) {
+      return FirebaseOptions(
+        apiKey: _apiKeyDefine.isNotEmpty
+            ? _apiKeyDefine
+            : 'AIzaSyAdQY5csDiKVs4pGclzlrUA1bdJ3Pwy2vc',
+        authDomain: 'navalha-prod-485b0.firebaseapp.com',
+        projectId:
+            _projectIdDefine.isNotEmpty ? _projectIdDefine : 'navalha-prod-485b0',
+        storageBucket: 'navalha-prod-485b0.firebasestorage.app',
+        messagingSenderId: '219706247494',
+        appId: _appIdDefine.isNotEmpty
+            ? _appIdDefine
+            : '1:219706247494:web:9c3418ec3d7fb44bf0bd47',
+      );
+    }
+    return FirebaseOptions(
+      apiKey: _apiKeyDefine.isNotEmpty
+          ? _apiKeyDefine
+          : 'AIzaSyDyX-3zXjq7eKzZ4rP9pQ2mN8vL5sT1wXy',
+      authDomain: 'navalha-qa.firebaseapp.com',
+      projectId: _projectIdDefine.isNotEmpty ? _projectIdDefine : 'navalha-qa',
+      storageBucket: 'navalha-qa.firebasestorage.app',
+      messagingSenderId: '109856473201',
+      appId: _appIdDefine.isNotEmpty
+          ? _appIdDefine
+          : '1:109856473201:web:3f7a9c1e5b2d8046a1c9e7',
+    );
+  }
 }

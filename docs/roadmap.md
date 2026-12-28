@@ -63,7 +63,7 @@ Dono/barbeiro lança agendamento de cliente sem conta (nome + telefone).
 
 **Aceite:** agendamento manual ocupa o horário igual ao do cliente e aparece na agenda com origem identificada.
 
-### 9. Firebase Auth + Firestore 🔨 (aguardando configs)
+### 9. Firebase Auth + Firestore ✅ (falta publicar firestore.rules nos dois projetos)
 Criar projetos QA/prod (passo a passo em [ambientes.md](ambientes.md)), login, repositórios Firestore substituindo os fake, regras de segurança publicadas e testadas.
 
 **Aceite:** dois dispositivos veem a mesma agenda; usuário de uma barbearia não acessa dados de outra (teste de regra); QA e prod não se misturam.

@@ -19,6 +19,16 @@ class Usuario {
   /// Barbearia que o usuário gerencia (dono/barbeiro).
   final String? barbeariaId;
 
+  Usuario copyWith({String? nome, Papel? papel, String? barbeariaId}) {
+    return Usuario(
+      id: id,
+      nome: nome ?? this.nome,
+      email: email,
+      papel: papel ?? this.papel,
+      barbeariaId: barbeariaId ?? this.barbeariaId,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'nome': nome,
@@ -49,12 +59,8 @@ class AuthException implements Exception {
 
 /// Contrato de autenticação.
 ///
-/// PONTO DE TROCA DO FIREBASE: hoje quem implementa é
-/// `AuthRepositoryFake` (sessão persistida localmente). Quando as
-/// configs dos projetos navalha-qa/navalha-prod chegarem, crie
-/// `AuthRepositoryFirebase` (firebase_auth) implementando esta mesma
-/// interface e troque a instância em `lib/main.dart` — nenhuma tela
-/// muda. Ver docs/ambientes.md.
+/// Implementação real: `AuthRepositoryFirebase` (firebase_auth).
+/// `AuthRepositoryFake` é só fallback se a inicialização falhar.
 abstract class AuthRepository {
   Future<Usuario?> sessaoAtual();
 
@@ -66,6 +72,12 @@ abstract class AuthRepository {
   });
 
   Future<Usuario> entrar({required String email, required String senha});
+
+  Future<Usuario> entrarComGoogle();
+
+  /// Atualiza nome/papel/barbearia do perfil (ex.: vincular a
+  /// barbearia recém-criada no cadastro do dono).
+  Future<Usuario> atualizarPerfil(Usuario usuario);
 
   Future<void> sair();
 }

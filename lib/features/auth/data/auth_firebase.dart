@@ -1,0 +1,142 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb;
+import 'package:flutter/foundation.dart';
+
+import '../../../data/models.dart';
+import '../domain/auth_repository.dart';
+
+/// Autenticação real com Firebase Auth (e-mail/senha e Google).
+/// O perfil (nome, papel, barbeariaId) fica em `users/{uid}` no
+/// Firestore; se as regras ainda não foram publicadas e a leitura/
+/// escrita do perfil falhar, o login continua funcionando com os
+/// dados básicos da conta.
+class AuthRepositoryFirebase implements AuthRepository {
+  AuthRepositoryFirebase({fb.FirebaseAuth? auth, FirebaseFirestore? db})
+      : _auth = auth ?? fb.FirebaseAuth.instance,
+        _db = db ?? FirebaseFirestore.instance;
+
+  final fb.FirebaseAuth _auth;
+  final FirebaseFirestore _db;
+
+  Future<Usuario> _perfil(fb.User user, {String? nome, String? barbeariaId}) async {
+    var usuario = Usuario(
+      id: user.uid,
+      nome: nome ?? user.displayName ?? user.email?.split('@').first ?? '',
+      email: user.email ?? '',
+      barbeariaId: barbeariaId,
+    );
+    try {
+      final doc = await _db.collection('users').doc(user.uid).get();
+      if (doc.exists) {
+        final dados = doc.data() ?? {};
+        usuario = Usuario(
+          id: user.uid,
+          nome: (dados['nome'] as String?) ?? usuario.nome,
+          email: usuario.email,
+          papel: Papel.values.firstWhere(
+            (p) => p.name == dados['papel'],
+            orElse: () => Papel.dono,
+          ),
+          barbeariaId: (dados['barbeariaId'] as String?) ?? barbeariaId,
+        );
+      } else {
+        await _db.collection('users').doc(user.uid).set(usuario.toJson());
+      }
+    } catch (_) {
+      // Regras do Firestore ainda não publicadas: segue sem perfil
+      // remoto; o cadastro/login em si já funcionou.
+    }
+    return usuario;
+  }
+
+  AuthException _traduzir(fb.FirebaseAuthException e) {
+    return AuthException(switch (e.code) {
+      'email-already-in-use' =>
+        'Já existe uma conta com esse e-mail. Faça login.',
+      'invalid-email' => 'Informe um e-mail válido.',
+      'weak-password' => 'A senha precisa de pelo menos 6 caracteres.',
+      'user-not-found' || 'wrong-password' || 'invalid-credential' =>
+        'E-mail ou senha incorretos.',
+      'user-disabled' => 'Esta conta foi desativada.',
+      'operation-not-allowed' =>
+        'Login por e-mail/senha ainda não ativado no Firebase.',
+      'popup-closed-by-user' => 'Login com Google cancelado.',
+      'network-request-failed' =>
+        'Sem conexão com o Firebase. Verifique a internet.',
+      _ => 'Erro de autenticação (${e.code}). Tente de novo.',
+    });
+  }
+
+  @override
+  Future<Usuario?> sessaoAtual() async {
+    final user = _auth.currentUser;
+    if (user == null) return null;
+    return _perfil(user);
+  }
+
+  @override
+  Future<Usuario> cadastrar({
+    required String nome,
+    required String email,
+    required String senha,
+    String? barbeariaId,
+  }) async {
+    final erro = validarCadastro(nome: nome, email: email, senha: senha);
+    if (erro != null) throw AuthException(erro);
+    try {
+      final cred = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: senha,
+      );
+      await cred.user?.updateDisplayName(nome.trim());
+      return _perfil(cred.user!, nome: nome.trim(), barbeariaId: barbeariaId);
+    } on fb.FirebaseAuthException catch (e) {
+      throw _traduzir(e);
+    }
+  }
+
+  @override
+  Future<Usuario> entrar({
+    required String email,
+    required String senha,
+  }) async {
+    try {
+      final cred = await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: senha,
+      );
+      return _perfil(cred.user!);
+    } on fb.FirebaseAuthException catch (e) {
+      throw _traduzir(e);
+    }
+  }
+
+  @override
+  Future<Usuario> entrarComGoogle() async {
+    try {
+      final provider = fb.GoogleAuthProvider();
+      final cred = kIsWeb
+          ? await _auth.signInWithPopup(provider)
+          : await _auth.signInWithProvider(provider);
+      return _perfil(cred.user!);
+    } on fb.FirebaseAuthException catch (e) {
+      throw _traduzir(e);
+    }
+  }
+
+  @override
+  Future<Usuario> atualizarPerfil(Usuario usuario) async {
+    try {
+      await _db
+          .collection('users')
+          .doc(usuario.id)
+          .set(usuario.toJson(), SetOptions(merge: true));
+    } catch (_) {
+      // Sem regras publicadas, o vínculo fica só nesta sessão.
+    }
+    return usuario;
+  }
+
+  @override
+  Future<void> sair() => _auth.signOut();
+}

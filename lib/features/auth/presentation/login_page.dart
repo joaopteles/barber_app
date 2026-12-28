@@ -174,6 +174,35 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.g_mobiledata, size: 28),
+              label: const Text('Entrar com Google'),
+              onPressed: _carregando
+                  ? null
+                  : () async {
+                      setState(() {
+                        _carregando = true;
+                        _erro = null;
+                      });
+                      try {
+                        await context.read<AppCubit>().entrarComGoogle();
+                        if (context.mounted) {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (_) => const GestaoPage(),
+                            ),
+                          );
+                        }
+                      } on AuthException catch (e) {
+                        setState(() => _erro = e.mensagem);
+                      } catch (_) {
+                        setState(() => _erro =
+                            'Não consegui entrar com Google agora.');
+                      } finally {
+                        if (mounted) setState(() => _carregando = false);
+                      }
+                    },
+            ),
             TextButton(
               onPressed: () => setState(() {
                 _criandoConta = !_criandoConta;
@@ -212,8 +241,8 @@ class _LoginPageState extends State<LoginPage> {
             const Padding(
               padding: EdgeInsets.only(top: AppSpacing.md),
               child: Text(
-                'Autenticação de demonstração enquanto o Firebase '
-                'não é conectado: a sessão fica salva neste aparelho.',
+                'Conta real no Firebase Auth. A conta demo acima só '
+                'funciona se o app cair para o modo demonstração.',
                 style: TextStyle(color: AppColors.cinza, fontSize: 12),
                 textAlign: TextAlign.center,
               ),

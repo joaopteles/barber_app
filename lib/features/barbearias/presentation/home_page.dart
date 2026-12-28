@@ -106,6 +106,17 @@ class HomePage extends StatelessWidget {
                   padding: const EdgeInsets.all(AppSpacing.md),
                   sliver: SliverList.list(
                     children: [
+                      if (state.aviso != null)
+                        Card(
+                          child: ListTile(
+                            leading: const Icon(
+                              Icons.cloud_off,
+                              color: AppColors.ambar,
+                            ),
+                            title: const Text('Modo demonstração'),
+                            subtitle: Text(state.aviso!),
+                          ),
+                        ),
                       const _BotaoInstalar(),
                       const SecaoTitulo('Experimente pelo link'),
                       _CartaoBarbearia(barbearia: demo),

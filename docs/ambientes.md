@@ -2,7 +2,9 @@
 
 Dois ambientes: **QA** (teste, dados descartáveis) e **produção** (barbearias reais). A seleção é por `--dart-define`, sem arquivo de configuração commitado com chave.
 
-> **Estado atual: projetos `navalha-qa`/`navalha-prod` em criação; configs ainda não plugadas.** O app roda com seed em memória e autenticação fake persistida no aparelho (`AuthRepositoryFake`), atrás das interfaces `AuthRepository` e `Repositorio`. Quando as configs chegarem, a troca é: criar `AuthRepositoryFirebase` + `RepositorioFirestore`, passar as defines abaixo no build (local e secrets do GitHub Actions) e trocar as instâncias em `lib/main.dart` — nenhuma tela muda.
+> **Estado atual (28/12/2026): Firebase criado e plugado.** Projetos `navalha-qa` (QA) e `navalha-prod-485b0` (produção; `navalha-prod` já estava em uso), plano Spark, Auth e-mail/senha + Google e Firestore `southamerica-east1` ativados nos dois. Configs web ficam em `lib/core/env.dart` por ambiente (apiKey web identifica o projeto, não é segredo; dá para sobrescrever por `--dart-define`). `AuthRepositoryFirebase` e `RepositorioFirestore` são as implementações reais; fake/seed só entram se a inicialização falhar.
+>
+> **⚠️ Passo pendente: publicar `firestore.rules` nos dois projetos** (console → Firestore Database → Regras → colar o arquivo da raiz do repo → Publicar). O Firestore foi criado em modo produção, que nega tudo: sem publicar as regras, o Auth funciona, mas os dados caem para demonstração e a home mostra o aviso "Modo demonstração". Na primeira carga com regras publicadas e banco vazio, o app semeia a Dom Corte demo.
 
 ## Como o app escolhe o ambiente
 

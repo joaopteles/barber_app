@@ -100,6 +100,19 @@ class AuthRepositoryFake implements AuthRepository {
   }
 
   @override
+  Future<Usuario> entrarComGoogle() async {
+    throw const AuthException(
+      'Login com Google disponível só com o Firebase conectado.',
+    );
+  }
+
+  @override
+  Future<Usuario> atualizarPerfil(Usuario usuario) async {
+    await _salvarSessao(usuario);
+    return usuario;
+  }
+
+  @override
   Future<void> sair() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_chaveSessao);

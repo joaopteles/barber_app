@@ -17,6 +17,7 @@ class AppState {
     this.usuario,
     this.clienteNome,
     this.clienteTelefone,
+    this.aviso,
   });
 
   final List<Barbearia> barbearias;
@@ -32,13 +33,17 @@ class AppState {
   final String? clienteNome;
   final String? clienteTelefone;
 
+  /// Aviso de infraestrutura (ex.: Firestore sem regras publicadas,
+  /// rodando em modo demo). Null = tudo conectado.
+  final String? aviso;
+
   bool get logado => usuario != null;
   String? get usuarioNome => usuario?.nome;
 }
 
 class AppCubit extends Cubit<AppState> {
-  AppCubit(this.repo, this.auth)
-      : super(AppState(barbearias: repo.barbearias(), versao: 0)) {
+  AppCubit(this.repo, this.auth, {String? aviso})
+      : super(AppState(barbearias: repo.barbearias(), versao: 0, aviso: aviso)) {
     _restaurar();
   }
 
@@ -57,6 +62,7 @@ class AppCubit extends Cubit<AppState> {
       usuario: usuario,
       clienteNome: prefs.getString(_chaveClienteNome),
       clienteTelefone: prefs.getString(_chaveClienteTelefone),
+      aviso: state.aviso,
     ));
   }
 
@@ -72,6 +78,7 @@ class AppCubit extends Cubit<AppState> {
       usuario: limparUsuario ? null : (usuario ?? state.usuario),
       clienteNome: clienteNome ?? state.clienteNome,
       clienteTelefone: clienteTelefone ?? state.clienteTelefone,
+      aviso: state.aviso,
     ));
   }
 
@@ -91,23 +98,28 @@ class AppCubit extends Cubit<AppState> {
     required String senha,
     required String nomeBarbearia,
   }) async {
+    // Conta primeiro (regras do Firestore exigem autenticação para
+    // criar a barbearia), depois a barbearia e o vínculo no perfil.
+    var usuario = await auth.cadastrar(
+      nome: nome,
+      email: email,
+      senha: senha,
+    );
     final barbearia = repo.criarBarbearia(
       nomeBarbearia: nomeBarbearia,
       nomeDono: nome,
     );
-    try {
-      final usuario = await auth.cadastrar(
-        nome: nome,
-        email: email,
-        senha: senha,
-        barbeariaId: barbearia.id,
-      );
-      _emitir(usuario: usuario);
-      return usuario;
-    } catch (_) {
-      recarregar();
-      rethrow;
-    }
+    usuario = await auth.atualizarPerfil(
+      usuario.copyWith(barbeariaId: barbearia.id),
+    );
+    _emitir(usuario: usuario);
+    return usuario;
+  }
+
+  Future<Usuario> entrarComGoogle() async {
+    final usuario = await auth.entrarComGoogle();
+    _emitir(usuario: usuario);
+    return usuario;
   }
 
   Future<void> sair() async {
