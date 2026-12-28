@@ -1,0 +1,104 @@
+name: CI/CD Navalha
+
+on:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.5'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+  build-web:
+    needs: testar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.5'
+          cache: true
+      - name: Definir ambiente (main=prod, develop=qa)
+        id: env
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            echo "ambiente=prod" >> "$GITHUB_OUTPUT"
+          else
+            echo "ambiente=qa" >> "$GITHUB_OUTPUT"
+          fi
+      - run: flutter pub get
+      - name: Build web
+        run: >
+          flutter build web --release
+          --base-href "/${{ github.event.repository.name }}/"
+          --dart-define=ENVIRONMENT=${{ steps.env.outputs.ambiente }}
+      - name: Publicar artifact QA (branch develop)
+        if: github.ref_name == 'develop'
+        uses: actions/upload-artifact@v4
+        with:
+          name: navalha-web-qa
+          path: build/web
+      - name: Configurar Pages (produção, branch main)
+        if: github.ref_name == 'main'
+        uses: actions/configure-pages@v5
+      - name: Enviar para o Pages
+        if: github.ref_name == 'main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy-pages:
+    if: github.ref_name == 'main'
+    needs: build-web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  build-apk:
+    needs: testar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.5'
+          cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: flutter pub get
+      - name: Build APK (debug, ambiente da branch)
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then AMBIENTE=prod; else AMBIENTE=qa; fi
+          flutter build apk --debug --dart-define=ENVIRONMENT=$AMBIENTE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: navalha-apk-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
