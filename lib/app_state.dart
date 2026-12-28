@@ -56,6 +56,7 @@ class AppCubit extends Cubit<AppState> {
   Future<void> _restaurar() async {
     final usuario = await auth.sessaoAtual();
     final prefs = await SharedPreferences.getInstance();
+    if (isClosed) return;
     emit(AppState(
       barbearias: repo.barbearias(),
       versao: state.versao + 1,
@@ -72,6 +73,7 @@ class AppCubit extends Cubit<AppState> {
     String? clienteNome,
     String? clienteTelefone,
   }) {
+    if (isClosed) return;
     emit(AppState(
       barbearias: repo.barbearias(),
       versao: state.versao + 1,
