@@ -38,34 +38,56 @@ jobs:
           channel: stable
           flutter-version: '3.38.5'
           cache: true
-      - name: Definir ambiente (main=prod, develop=qa)
-        id: env
-        run: |
-          if [ "${{ github.ref_name }}" = "main" ]; then
-            echo "ambiente=prod" >> "$GITHUB_OUTPUT"
-          else
-            echo "ambiente=qa" >> "$GITHUB_OUTPUT"
-          fi
       - run: flutter pub get
-      - name: Build web
+
+      # Branch develop: só build de QA como artifact (sem deploy,
+      # para nunca sobrescrever o site de produção).
+      - name: Build web QA (branch develop, artifact)
+        if: github.ref_name == 'develop'
         run: >
           flutter build web --release
-          --base-href "/${{ github.event.repository.name }}/"
-          --dart-define=ENVIRONMENT=${{ steps.env.outputs.ambiente }}
+          --base-href "/${{ github.event.repository.name }}/qa/"
+          --dart-define=ENVIRONMENT=qa
       - name: Publicar artifact QA (branch develop)
         if: github.ref_name == 'develop'
         uses: actions/upload-artifact@v4
         with:
           name: navalha-web-qa
           path: build/web
-      - name: Configurar Pages (produção, branch main)
+
+      # Branch main: monta o site completo do GitHub Pages com
+      # produção na raiz e QA em /qa/, publicados juntos.
+      # Produção: https://joaopteles.github.io/barber_app/
+      # QA:       https://joaopteles.github.io/barber_app/qa/
+      - name: Build web produção (raiz do Pages)
+        if: github.ref_name == 'main'
+        run: >
+          flutter build web --release
+          --base-href "/${{ github.event.repository.name }}/"
+          --dart-define=ENVIRONMENT=prod
+          -o build/web-prod
+      - name: Build web QA (subpasta /qa/ do Pages)
+        if: github.ref_name == 'main'
+        run: >
+          flutter build web --release
+          --base-href "/${{ github.event.repository.name }}/qa/"
+          --dart-define=ENVIRONMENT=qa
+          -o build/web-qa
+      - name: Montar site (prod na raiz + QA em qa/)
+        if: github.ref_name == 'main'
+        run: |
+          rm -rf build/site
+          mkdir -p build/site/qa
+          cp -r build/web-prod/. build/site/
+          cp -r build/web-qa/. build/site/qa/
+      - name: Configurar Pages (produção + QA, branch main)
         if: github.ref_name == 'main'
         uses: actions/configure-pages@v5
       - name: Enviar para o Pages
         if: github.ref_name == 'main'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: build/web
+          path: build/site
 
   deploy-pages:
     if: github.ref_name == 'main'
