@@ -71,7 +71,7 @@ class AuthRepositoryFirebase implements AuthRepository {
   Future<Usuario?> sessaoAtual() async {
     final user = _auth.currentUser;
     if (user == null) return null;
-    return _perfil(user);
+    return await _perfil(user);
   }
 
   @override
@@ -89,7 +89,7 @@ class AuthRepositoryFirebase implements AuthRepository {
         password: senha,
       );
       await cred.user?.updateDisplayName(nome.trim());
-      return _perfil(cred.user!, nome: nome.trim(), barbeariaId: barbeariaId);
+      return await _perfil(cred.user!, nome: nome.trim(), barbeariaId: barbeariaId);
     } on fb.FirebaseAuthException catch (e) {
       throw _traduzir(e);
     }
@@ -105,7 +105,7 @@ class AuthRepositoryFirebase implements AuthRepository {
         email: email.trim(),
         password: senha,
       );
-      return _perfil(cred.user!);
+      return await _perfil(cred.user!);
     } on fb.FirebaseAuthException catch (e) {
       throw _traduzir(e);
     }
@@ -118,7 +118,7 @@ class AuthRepositoryFirebase implements AuthRepository {
       final cred = kIsWeb
           ? await _auth.signInWithPopup(provider)
           : await _auth.signInWithProvider(provider);
-      return _perfil(cred.user!);
+      return await _perfil(cred.user!);
     } on fb.FirebaseAuthException catch (e) {
       throw _traduzir(e);
     }

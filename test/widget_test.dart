@@ -51,9 +51,17 @@ void main() {
     await tester.pump();
     expect(find.text('DOM CORTE'), findsOneWidget);
     expect(find.textContaining('4,9'), findsWidgets);
-    await tester.scrollUntilVisible(find.text('Corte + Barba'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Corte + Barba'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Corte + Barba'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Agendar horário'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Agendar horário'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Agendar horário'), findsOneWidget);
   });
 
@@ -75,6 +83,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Adicionar ao calendário'),
       200,
+      scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Adicionar ao calendário'), findsOneWidget);
     expect(find.text('Remarcar'), findsOneWidget);
