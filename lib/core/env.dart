@@ -37,8 +37,9 @@ class Env {
             ? _apiKeyDefine
             : 'AIzaSyAdQY5csDiKVs4pGclzlrUA1bdJ3Pwy2vc',
         authDomain: 'navalha-prod-485b0.firebaseapp.com',
-        projectId:
-            _projectIdDefine.isNotEmpty ? _projectIdDefine : 'navalha-prod-485b0',
+        projectId: _projectIdDefine.isNotEmpty
+            ? _projectIdDefine
+            : 'navalha-prod-485b0',
         storageBucket: 'navalha-prod-485b0.firebasestorage.app',
         messagingSenderId: '219706247494',
         appId: _appIdDefine.isNotEmpty
@@ -49,14 +50,14 @@ class Env {
     return FirebaseOptions(
       apiKey: _apiKeyDefine.isNotEmpty
           ? _apiKeyDefine
-          : 'AIzaSyDyX-3zXjq7eKzZ4rP9pQ2mN8vL5sT1wXy',
+          : 'AIzaSyB9LROz0Kwjp7Zjx65csJeZwX0g_Hi0XFU',
       authDomain: 'navalha-qa.firebaseapp.com',
       projectId: _projectIdDefine.isNotEmpty ? _projectIdDefine : 'navalha-qa',
       storageBucket: 'navalha-qa.firebasestorage.app',
-      messagingSenderId: '109856473201',
+      messagingSenderId: '529215092751',
       appId: _appIdDefine.isNotEmpty
           ? _appIdDefine
-          : '1:109856473201:web:3f7a9c1e5b2d8046a1c9e7',
+          : '1:529215092751:web:22a0f37d005e992724cb7a',
     );
   }
 }
