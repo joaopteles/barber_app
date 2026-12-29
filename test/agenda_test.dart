@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:navalha/data/models.dart';
-import 'package:navalha/features/agendamento/domain/agenda.dart';
+import 'package:rente/data/models.dart';
+import 'package:rente/features/agendamento/domain/agenda.dart';
 
 void main() {
   // Segunda-feira, 5 de janeiro de 2026.

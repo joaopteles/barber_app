@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:navalha/data/models.dart';
+import 'package:rente/data/models.dart';
 
 void main() {
   group('montarLinkPublico', () {

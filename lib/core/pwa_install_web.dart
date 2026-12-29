@@ -2,13 +2,13 @@ import 'dart:js_interop';
 
 /// Ponte com o script em web/index.html que captura o
 /// `beforeinstallprompt` (botão "Instalar app" estilo Santander).
-@JS('navalhaPwaInstalavel')
+@JS('rentePwaInstalavel')
 external bool _instalavel();
 
-@JS('navalhaPwaEhIos')
+@JS('rentePwaEhIos')
 external bool _ehIos();
 
-@JS('navalhaPwaInstalar')
+@JS('rentePwaInstalar')
 external JSPromise<JSBoolean> _instalar();
 
 bool pwaInstalavel() {

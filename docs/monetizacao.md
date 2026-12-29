@@ -1,4 +1,4 @@
-# Monetização — Navalha
+# Monetização — Rente
 
 ## Modelo
 

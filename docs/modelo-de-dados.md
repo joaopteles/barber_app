@@ -115,7 +115,7 @@ Conflito de horário: antes de gravar, consultar agendamentos do barbeiro com `s
 
 ### `assinaturas/{assinaturaId}`
 
-Assinatura da barbearia com o Navalha. Uma ativa por barbearia; histórico fica.
+Assinatura da barbearia com o Rente. Uma ativa por barbearia; histórico fica.
 
 | Campo | Tipo | Notas |
 |---|---|---|

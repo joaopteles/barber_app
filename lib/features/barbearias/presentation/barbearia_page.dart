@@ -26,7 +26,7 @@ class BarbeariaPage extends StatelessWidget {
     if (barbearia == null) {
       return Scaffold(
         appBar: AppBar(
-          title: const Text('NAVALHA'),
+          title: const Text('RENTE'),
           actions: [SeloAmbiente(isProd: Env.isProd, label: Env.label)],
         ),
         body: const Center(
@@ -74,7 +74,7 @@ class BarbeariaPage extends StatelessWidget {
                 background: Stack(
                   fit: StackFit.expand,
                   children: [
-                    FotoNavalha(url: barbearia.capaUrl),
+                    FotoRente(url: barbearia.capaUrl),
                     const DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -105,7 +105,7 @@ class BarbeariaPage extends StatelessWidget {
                                 width: 2,
                               ),
                             ),
-                            child: AvatarNavalha(
+                            child: AvatarRente(
                               nome: barbearia.nome,
                               fotoUrl: barbearia.fotoUrl,
                               tamanho: 72,
@@ -222,7 +222,7 @@ class BarbeariaPage extends StatelessWidget {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  AvatarNavalha(
+                                  AvatarRente(
                                     nome: b.nome,
                                     fotoUrl: b.fotoUrl,
                                     tamanho: 56,

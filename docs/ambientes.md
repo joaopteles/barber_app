@@ -81,7 +81,7 @@ Quando formos para as lojas, cada projeto ganha também os apps Android/iOS regi
 
 ## CI/CD
 
-Workflow `.github/workflows/deploy.yml` ("CI/CD Navalha"), Flutter 3.38.5:
+Workflow `.github/workflows/deploy.yml` ("CI/CD Rente"), Flutter 3.38.5:
 
 - Push em `main` ou `develop`: `flutter analyze --no-fatal-infos` + `flutter test` (job `testar`); se falhar, nada publica.
 - Push na **`main`**: build de produção (`ENVIRONMENT=prod`, base-href `/barber_app/`) + build de QA (`ENVIRONMENT=qa`, base-href `/barber_app/qa/`), montados num site só (prod na raiz, QA em `qa/`) e publicados no GitHub Pages. URLs na tabela acima.
@@ -94,3 +94,8 @@ Workflow `.github/workflows/deploy.yml` ("CI/CD Navalha"), Flutter 3.38.5:
 - Dado de QA é descartável: pode apagar o banco inteiro sem cerimônia.
 - Dado de produção nunca é copiado para QA sem anonimizar (nome/telefone de cliente real não vai para ambiente de teste).
 - Se uma chave vazar ou um ambiente for comprometido, o outro não é afetado — é para isso que são projetos separados.
+
+
+## Nome Rente e identificadores legados
+
+O app foi renomeado de Navalha para **Rente** em 29/12/2026. Os projetos Firebase mantêm os IDs antigos (`navalha-qa` e `navalha-prod-485b0`) — ID de projeto Firebase não pode ser renomeado. O domínio `userente.com.br` estava disponível na verificação de 29/12/2026, mas ainda não foi registrado nem configurado; os links públicos seguem no GitHub Pages.

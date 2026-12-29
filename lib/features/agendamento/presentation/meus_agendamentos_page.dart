@@ -70,7 +70,7 @@ class MeusAgendamentosPage extends StatelessWidget {
                   for (final (barbearia, ag) in itens)
                     Card(
                       child: ListTile(
-                        leading: AvatarNavalha(
+                        leading: AvatarRente(
                           nome: barbearia.nome,
                           fotoUrl: barbearia.fotoUrl,
                         ),

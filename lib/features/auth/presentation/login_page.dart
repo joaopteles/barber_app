@@ -53,7 +53,7 @@ class _LoginPageState extends State<LoginPage> {
             padding: paddingPagina(context),
             children: [
               const SizedBox(height: AppSpacing.lg),
-              AvatarNavalha(nome: usuario.nome, tamanho: 76),
+              AvatarRente(nome: usuario.nome, tamanho: 76),
               const SizedBox(height: AppSpacing.md),
               Text(
                 'Olá, ${usuario.nome}',

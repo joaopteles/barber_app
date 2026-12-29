@@ -1,4 +1,4 @@
-# Design System — Navalha
+# Design System — Rente
 
 Material 3, tema escuro como principal. Identidade única do produto (sem white-label por barbearia por enquanto; a barbearia aparece pela foto de perfil e pelo nome).
 

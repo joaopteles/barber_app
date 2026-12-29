@@ -2,7 +2,7 @@
     <!-- Firebase/API quando conectado. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="Navalha"
+        android:label="Rente"
         android:name="${applicationName}"
         android:icon="@drawable/ic_launcher">
         <activity

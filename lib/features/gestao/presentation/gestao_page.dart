@@ -177,7 +177,7 @@ class _PainelDia extends StatelessWidget {
             padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: 6),
             child: Row(
               children: [
-                AvatarNavalha(
+                AvatarRente(
                   nome: barbeiro.nome,
                   fotoUrl: barbeiro.fotoUrl,
                   tamanho: 36,
@@ -401,7 +401,7 @@ class _Gestao extends StatelessWidget {
     final cubit = context.read<AppCubit>();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => ModalNavalha(
+      builder: (context) => ModalRente(
         titulo: titulo,
         rotuloPrincipal: 'Excluir',
         principalPerigoso: true,
@@ -452,7 +452,7 @@ class _Gestao extends StatelessWidget {
             leading:
                 const Icon(Icons.workspace_premium, color: AppColors.ambar),
             title: Text(
-              'Plano Navalha: '
+              'Plano Rente: '
               '${formatarPreco(precoAssinatura(totalBarbeiros: equipe.length))}/mês',
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
@@ -466,7 +466,7 @@ class _Gestao extends StatelessWidget {
           for (final b in equipe)
             Card(
               child: ListTile(
-                leading: AvatarNavalha(nome: b.nome, fotoUrl: b.fotoUrl),
+                leading: AvatarRente(nome: b.nome, fotoUrl: b.fotoUrl),
                 title: Text(b.nome),
                 subtitle: Text(
                   '${b.papel == Papel.dono ? 'Dono' : 'Barbeiro'} · '
@@ -678,7 +678,7 @@ class _ModalServicoState extends State<_ModalServico> {
 
   @override
   Widget build(BuildContext context) {
-    return ModalNavalha(
+    return ModalRente(
       titulo: widget.novo ? 'Novo serviço' : 'Editar serviço',
       rotuloPrincipal: 'Salvar serviço',
       onPrincipal: _salvar,
@@ -805,14 +805,14 @@ class _ModalBarbeiroState extends State<_ModalBarbeiro> {
 
   @override
   Widget build(BuildContext context) {
-    return ModalNavalha(
+    return ModalRente(
       titulo: widget.novo ? 'Novo barbeiro' : 'Editar barbeiro',
       rotuloPrincipal: 'Salvar barbeiro',
       onPrincipal: _salvar,
       conteudo: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AvatarNavalha(
+          AvatarRente(
             nome: _nome.text.trim().isEmpty ? '?' : _nome.text.trim(),
             fotoUrl: _fotoAtual,
             tamanho: 96,
@@ -882,7 +882,7 @@ class _ModalCancelamentoState extends State<_ModalCancelamento> {
 
   @override
   Widget build(BuildContext context) {
-    return ModalNavalha(
+    return ModalRente(
       titulo: 'Cancelamento',
       rotuloPrincipal: 'Salvar',
       onPrincipal: () {

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:navalha/data/repositorio.dart';
-import 'package:navalha/features/auth/data/auth_fake.dart';
-import 'package:navalha/features/auth/domain/auth_repository.dart';
+import 'package:rente/data/repositorio.dart';
+import 'package:rente/features/auth/data/auth_fake.dart';
+import 'package:rente/features/auth/domain/auth_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

@@ -1,4 +1,4 @@
-# Arquitetura — Navalha
+# Arquitetura — Rente
 
 > Nome provisório. App de agendamento multi-barbearia (multi-tenant), em Flutter, baseado no template `joaopteles/base-project-flutter`.
 
@@ -7,7 +7,7 @@
 - **Cliente** agenda horário numa barbearia: escolhe serviço → barbeiro → horário → confirma.
 - **Dono** gerencia a barbearia, cadastra serviços e adiciona barbeiros, cada um com agenda própria.
 - **Barbeiro** vê e gerencia a própria agenda.
-- Cliente paga **no local**. Quem paga o Navalha é a barbearia: mensalidade a partir de **R$ 39,90/mês**, subindo por barbeiro adicional (ver [monetizacao.md](monetizacao.md)). Assinatura inativa bloqueia o uso.
+- Cliente paga **no local**. Quem paga o Rente é a barbearia: mensalidade a partir de **R$ 39,90/mês**, subindo por barbeiro adicional (ver [monetizacao.md](monetizacao.md)). Assinatura inativa bloqueia o uso.
 - Identidade visual única por enquanto (grafite + dourado, ver [design-system.md](design-system.md)). White-label por barbearia é futuro — no máximo, foto de perfil da barbearia.
 
 ## Stack

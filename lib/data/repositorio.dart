@@ -363,7 +363,7 @@ class RepositorioSeed implements Repositorio {
       bairro: 'Centro',
       cidade: 'Sua cidade',
       endereco: 'Endereço a configurar na gestão',
-      descricao: 'Barbearia recém-criada no Navalha.',
+      descricao: 'Barbearia recém-criada no Rente.',
       capaUrl: 'https://images.unsplash.com/photo-1585747860715-2ba37e788b70'
           '?auto=format&fit=crop&w=1400&q=80',
     );

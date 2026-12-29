@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Tokens do design system Navalha (redesign aprovado 28/12/2026):
+/// Tokens do design system Rente (redesign aprovado 28/12/2026):
 /// grafite + dourado sofisticado, Bebas Neue nos títulos e
 /// Manrope no corpo, Material 3 escuro.
 class AppColors {
@@ -30,7 +30,7 @@ class AppRadius {
   static const double lg = 24;
 }
 
-ThemeData navalhaTheme() {
+ThemeData renteTheme() {
   final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.dourado,
     brightness: Brightness.dark,

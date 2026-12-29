@@ -392,7 +392,7 @@ class _CartaoBarbeiro extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (fotoUrl != null)
-                  AvatarNavalha(nome: nome, fotoUrl: fotoUrl, tamanho: 48)
+                  AvatarRente(nome: nome, fotoUrl: fotoUrl, tamanho: 48)
                 else
                   const CircleAvatar(
                     radius: 24,

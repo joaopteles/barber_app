@@ -1,4 +1,4 @@
-# Roadmap — Navalha
+# Roadmap — Rente
 
 Features em ordem, **uma por vez**, cada uma fechando com critério de aceite e teste. Não começar a próxima com a anterior pela metade.
 
@@ -101,7 +101,7 @@ Builds assinados, assinatura via loja, publicação. White-label continua fora.
 **Aceite:** app aprovado nas duas lojas com a mesma base de código do PWA.
 
 ### 16. Integração com Muse (assistente conversacional)
-Cada pessoa usa o **próprio Muse** conectado ao Navalha — ninguém entra no Muse de outra pessoa. O Navalha expõe uma API/conector com autenticação por usuário e permissão por papel sobre o mesmo backend Firebase:
+Cada pessoa usa o **próprio Muse** conectado ao Rente — ninguém entra no Muse de outra pessoa. O Rente expõe uma API/conector com autenticação por usuário e permissão por papel sobre o mesmo backend Firebase:
 
 - **Cliente**, pelo Muse dele: "agenda um corte sábado de manhã na barbearia X", consultar/cancelar/remarcar os próprios agendamentos.
 - **Dono/barbeiro**, pelo Muse dele: "como está minha agenda hoje?", "quanto entrou essa semana?", resumo do dia e comissão, sem abrir o app.

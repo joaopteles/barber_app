@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Regras do Navalha (MVP). Publicar nos DOIS projetos:
+// Regras do Rente (MVP). Publicar nos DOIS projetos:
 // console Firebase → Firestore Database → Regras → colar e publicar
 // (navalha-qa e navalha-prod-485b0). Sem isso, o Firestore em modo
 // produção nega tudo e o app cai para dados de demonstração.

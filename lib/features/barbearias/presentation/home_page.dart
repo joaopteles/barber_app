@@ -12,7 +12,7 @@ import '../../gestao/presentation/gestao_page.dart';
 import 'barbearia_page.dart';
 
 /// Entrada do app. O cliente normalmente chega pelo LINK da
-/// barbearia (/b/<slug>); a home apresenta o Navalha, leva para a
+/// barbearia (/b/<slug>); a home apresenta o Rente, leva para a
 /// barbearia demo e para a área do dono — não é uma lista genérica.
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -31,7 +31,7 @@ class HomePage extends StatelessWidget {
                   pinned: true,
                   backgroundColor: AppColors.grafite,
                   title: const Text(
-                    'NAVALHA',
+                    'RENTE',
                     style: TextStyle(
                       fontWeight: FontWeight.w900,
                       letterSpacing: 3,
@@ -55,7 +55,7 @@ class HomePage extends StatelessWidget {
                     background: Stack(
                       fit: StackFit.expand,
                       children: [
-                        FotoNavalha(url: demo.capaUrl),
+                        FotoRente(url: demo.capaUrl),
                         const DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -80,6 +80,11 @@ class HomePage extends StatelessWidget {
                                 'SEU PRÓXIMO CORTE,\nSEM FILA E SEM LIGAÇÃO.',
                                 style:
                                     Theme.of(context).textTheme.displayMedium,
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              const Text(
+                                'Sua barbearia rente à pele.',
+                                style: TextStyle(color: AppColors.ambar),
                               ),
                             ],
                           ),

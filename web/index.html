@@ -5,40 +5,40 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Navalha — agendamento para barbearias. Escolha serviço, barbeiro e horário; pague no local.">
+  <meta name="description" content="Rente — agendamento para barbearias. Escolha serviço, barbeiro e horário; pague no local.">
   <meta name="theme-color" content="#16181D">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Navalha">
+  <meta name="apple-mobile-web-app-title" content="Rente">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="icon" type="image/png" href="favicon.png">
-  <title>Navalha — Agendamento para barbearias</title>
+  <title>Rente — Agendamento para barbearias</title>
   <link rel="manifest" href="manifest.json">
   <script>
     // Botão "Instalar app" estilo Santander: captura o
     // beforeinstallprompt antes do Flutter subir e expõe para o Dart.
-    window.__navalhaInstallPrompt = null;
+    window.__renteInstallPrompt = null;
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
-      window.__navalhaInstallPrompt = e;
+      window.__renteInstallPrompt = e;
     });
     window.addEventListener('appinstalled', function () {
-      window.__navalhaInstallPrompt = null;
+      window.__renteInstallPrompt = null;
     });
-    window.navalhaPwaInstalavel = function () {
-      return !!window.__navalhaInstallPrompt;
+    window.rentePwaInstalavel = function () {
+      return !!window.__renteInstallPrompt;
     };
-    window.navalhaPwaEhIos = function () {
+    window.rentePwaEhIos = function () {
       return /iphone|ipad|ipod/i.test(navigator.userAgent) &&
         !window.navigator.standalone;
     };
-    window.navalhaPwaInstalar = async function () {
-      var prompt = window.__navalhaInstallPrompt;
+    window.rentePwaInstalar = async function () {
+      var prompt = window.__renteInstallPrompt;
       if (!prompt) return false;
       prompt.prompt();
       var escolha = await prompt.userChoice;
-      window.__navalhaInstallPrompt = null;
+      window.__renteInstallPrompt = null;
       return escolha && escolha.outcome === 'accepted';
     };
   </script>

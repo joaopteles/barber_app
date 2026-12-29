@@ -35,11 +35,11 @@ Future<void> main() async {
     aviso = 'Dados de demonstração.';
   }
 
-  runApp(NavalhaApp(repo: repo, auth: auth, aviso: aviso));
+  runApp(RenteApp(repo: repo, auth: auth, aviso: aviso));
 }
 
-class NavalhaApp extends StatelessWidget {
-  const NavalhaApp({super.key, this.repo, this.auth, this.aviso});
+class RenteApp extends StatelessWidget {
+  const RenteApp({super.key, this.repo, this.auth, this.aviso});
 
   final Repositorio? repo;
   final AuthRepository? auth;
@@ -61,9 +61,9 @@ class NavalhaApp extends StatelessWidget {
         return cubit;
       },
       child: MaterialApp(
-        title: Env.isProd ? 'Navalha' : 'Navalha (${Env.label})',
+        title: Env.isProd ? 'Rente' : 'Rente (${Env.label})',
         debugShowCheckedModeBanner: false,
-        theme: navalhaTheme(),
+        theme: renteTheme(),
         // Entrada pelo link da barbearia: /b/<slug>
         onGenerateRoute: (settings) {
           final nome = settings.name ?? '/';

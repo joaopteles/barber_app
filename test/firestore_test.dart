@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:navalha/core/env.dart';
-import 'package:navalha/data/models.dart';
-import 'package:navalha/data/repositorio_firestore.dart';
+import 'package:rente/core/env.dart';
+import 'package:rente/data/models.dart';
+import 'package:rente/data/repositorio_firestore.dart';
 
 void main() {
   group('serialização Firestore', () {
@@ -20,7 +20,8 @@ void main() {
       expect(volta.nome, 'Dom Corte');
       expect(volta.slug, 'domcorte');
       expect(volta.nota, 4.9);
-      expect(volta.linkPublico, 'https://joaopteles.github.io/barber_app/#/b/domcorte');
+      expect(volta.linkPublico,
+          'https://joaopteles.github.io/barber_app/#/b/domcorte');
     });
 
     test('barbeiro com jornada vai e volta', () {

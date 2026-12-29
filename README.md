@@ -1,6 +1,6 @@
-# Navalha
+# Rente
 
-> Nome provisório.
+> Sua barbearia rente à pele.
 
 App de **agendamento multi-barbearia** em Flutter. O cliente agenda (serviço → barbeiro → horário → confirmação) e paga no local; o dono gerencia a barbearia e adiciona barbeiros, cada um com agenda própria; a barbearia paga mensalidade a partir de **R$ 39,90/mês**, subindo por barbeiro adicional. Assinatura inativa bloqueia o uso, sem apagar dados.
 
@@ -60,3 +60,8 @@ GitHub Actions a cada push/PR: análise + testes. Build web de QA publicado no *
 ## Próximos passos
 
 Na ordem do [roadmap](docs/roadmap.md): fechar o MVP (fluxo de agendamento, agenda, PWA instalável), gestão da barbearia pelo dono, cancelamento/remarcação com antecedência configurável, agendamento manual, e então Firebase Auth/Firestore substituindo o seed. Fora de escopo de propósito: estoque, comanda, fiscal, clube de assinatura, marketplace e white-label nas lojas.
+
+
+## Nome e identificadores legados
+
+O app se chama **Rente** (antes, provisoriamente, Navalha). Por limitação técnica, alguns identificadores internos mantêm o nome antigo e **não** devem ser renomeados sem migração: projetos Firebase `navalha-qa` (QA) e `navalha-prod-485b0` (produção), `applicationId`/namespace Android `br.com.joaopedroteles.navalha`, chaves de armazenamento local `navalha_*` e artifacts do CI `navalha-web-qa`/`navalha-apk-debug`. O domínio `userente.com.br` foi verificado como disponível em 29/12/2026, mas **ainda não foi registrado**; os links públicos continuam os do GitHub Pages.

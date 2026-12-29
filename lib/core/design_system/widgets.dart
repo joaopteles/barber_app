@@ -46,8 +46,8 @@ String formatarNota(double nota) =>
 
 /// Foto com fallback elegante (gradiente grafite/dourado + ícone),
 /// para nunca quebrar a tela se a imagem não carregar.
-class FotoNavalha extends StatelessWidget {
-  const FotoNavalha({
+class FotoRente extends StatelessWidget {
+  const FotoRente({
     super.key,
     required this.url,
     this.altura,
@@ -104,8 +104,8 @@ class FotoNavalha extends StatelessWidget {
 }
 
 /// Avatar do barbeiro/barbearia: foto quando houver, iniciais senão.
-class AvatarNavalha extends StatelessWidget {
-  const AvatarNavalha({
+class AvatarRente extends StatelessWidget {
+  const AvatarRente({
     super.key,
     required this.nome,
     this.fotoUrl,
@@ -120,7 +120,7 @@ class AvatarNavalha extends StatelessWidget {
   Widget build(BuildContext context) {
     if (fotoUrl != null && fotoUrl!.isNotEmpty) {
       return ClipOval(
-        child: FotoNavalha(
+        child: FotoRente(
           url: fotoUrl,
           altura: tamanho,
           largura: tamanho,
@@ -146,7 +146,7 @@ class AvatarNavalha extends StatelessWidget {
 }
 
 /// Compatibilidade com o nome antigo.
-typedef AvatarIniciais = AvatarNavalha;
+typedef AvatarIniciais = AvatarRente;
 
 class SecaoTitulo extends StatelessWidget {
   const SecaoTitulo(this.texto, {super.key, this.acao});
@@ -289,11 +289,11 @@ class SeloAmbiente extends StatelessWidget {
   }
 }
 
-/// Modal padrão do Navalha: conteúdo, botão principal em destaque
+/// Modal padrão do Rente: conteúdo, botão principal em destaque
 /// (largura total) e, logo abaixo, Voltar centralizado com área
 /// de toque confortável. Usar em TODOS os modais do app.
-class ModalNavalha extends StatelessWidget {
-  const ModalNavalha({
+class ModalRente extends StatelessWidget {
+  const ModalRente({
     super.key,
     required this.titulo,
     required this.conteudo,

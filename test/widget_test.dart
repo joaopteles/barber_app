@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:navalha/app_state.dart';
-import 'package:navalha/core/design_system/tokens.dart';
-import 'package:navalha/core/design_system/widgets.dart';
-import 'package:navalha/data/repositorio.dart';
-import 'package:navalha/features/agendamento/presentation/confirmacao_page.dart';
-import 'package:navalha/features/auth/data/auth_fake.dart';
-import 'package:navalha/features/barbearias/presentation/barbearia_page.dart';
-import 'package:navalha/features/gestao/presentation/gestao_page.dart';
-import 'package:navalha/main.dart';
+import 'package:rente/app_state.dart';
+import 'package:rente/core/design_system/tokens.dart';
+import 'package:rente/core/design_system/widgets.dart';
+import 'package:rente/data/repositorio.dart';
+import 'package:rente/features/agendamento/presentation/confirmacao_page.dart';
+import 'package:rente/features/auth/data/auth_fake.dart';
+import 'package:rente/features/barbearias/presentation/barbearia_page.dart';
+import 'package:rente/features/gestao/presentation/gestao_page.dart';
+import 'package:rente/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void _telaAlta(WidgetTester tester) {
@@ -22,7 +22,7 @@ void _telaAlta(WidgetTester tester) {
 Widget _app(Widget filho) {
   return BlocProvider(
     create: (_) => AppCubit(RepositorioSeed(), AuthRepositoryFake()),
-    child: MaterialApp(theme: navalhaTheme(), home: filho),
+    child: MaterialApp(theme: renteTheme(), home: filho),
   );
 }
 
@@ -33,7 +33,7 @@ Widget _appDono(Widget filho) {
   cubit.entrar(AuthRepositoryFake.emailDemo, AuthRepositoryFake.senhaDemo);
   return BlocProvider.value(
     value: cubit,
-    child: MaterialApp(theme: navalhaTheme(), home: filho),
+    child: MaterialApp(theme: renteTheme(), home: filho),
   );
 }
 
@@ -49,9 +49,9 @@ void main() {
   testWidgets('home simplificada mostra marca, perfis e selo QA',
       (tester) async {
     _telaAlta(tester);
-    await tester.pumpWidget(const NavalhaApp());
+    await tester.pumpWidget(const RenteApp());
     await tester.pump();
-    expect(find.text('NAVALHA'), findsWidgets);
+    expect(find.text('RENTE'), findsWidgets);
     expect(find.text('Dom Corte'), findsNothing);
     expect(find.text('SOU CLIENTE'), findsOneWidget);
     expect(find.text('SOU BARBEARIA'), findsOneWidget);
@@ -123,7 +123,7 @@ void main() {
   testWidgets('escolha Sou cliente leva para a área do cliente',
       (tester) async {
     _telaAlta(tester);
-    await tester.pumpWidget(const NavalhaApp());
+    await tester.pumpWidget(const RenteApp());
     await tester.pump();
     await tester.tap(find.text('Agendar'));
     await tester.pumpAndSettle();
@@ -184,7 +184,7 @@ void main() {
     await tester.tap(find.byTooltip('Excluir Corte'));
     await tester.pumpAndSettle();
     expect(find.text('Excluir serviço'), findsOneWidget);
-    expect(find.textContaining('agendamento'), findsWidgets);
+    expect(find.textContaining('Excluir "Corte"'), findsWidgets);
     expect(find.text('Excluir'), findsOneWidget);
     expect(find.text('Voltar'), findsOneWidget);
     await tester.tap(find.text('Voltar'));
@@ -212,7 +212,7 @@ void main() {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const NavalhaApp());
+    await tester.pumpWidget(const RenteApp());
     await tester.pump();
     expect(find.text('SOU CLIENTE'), findsOneWidget);
     expect(find.text('SOU BARBEARIA'), findsOneWidget);
@@ -236,7 +236,7 @@ void main() {
   testWidgets('grade responsiva: 4 colunas no desktop, 1 no celular',
       (tester) async {
     Widget grade() => MaterialApp(
-          theme: navalhaTheme(),
+          theme: renteTheme(),
           home: Scaffold(
             body: ListView(
               padding: EdgeInsets.zero,

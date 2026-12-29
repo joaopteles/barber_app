@@ -17,7 +17,7 @@ class AuthRepositoryFake implements AuthRepository {
 
   /// Conta demo do dono da Dom Corte (barbearia seed).
   static const emailDemo = 'dono@domcorte.com.br';
-  static const senhaDemo = 'navalha123';
+  static const senhaDemo = 'rente123';
 
   Future<Map<String, dynamic>> _contas() async {
     final prefs = await SharedPreferences.getInstance();
@@ -93,8 +93,7 @@ class AuthRepositoryFake implements AuthRepository {
     if (conta == null || conta['senha'] != senha) {
       throw const AuthException('E-mail ou senha incorretos.');
     }
-    final usuario =
-        Usuario.fromJson(conta['usuario'] as Map<String, dynamic>);
+    final usuario = Usuario.fromJson(conta['usuario'] as Map<String, dynamic>);
     await _salvarSessao(usuario);
     return usuario;
   }
