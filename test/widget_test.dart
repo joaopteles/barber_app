@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:navalha/app_state.dart';
 import 'package:navalha/core/design_system/tokens.dart';
+import 'package:navalha/core/design_system/widgets.dart';
 import 'package:navalha/data/repositorio.dart';
 import 'package:navalha/features/agendamento/presentation/confirmacao_page.dart';
 import 'package:navalha/features/auth/data/auth_fake.dart';
@@ -203,14 +204,75 @@ void main() {
     expect(find.text('Salvar barbeiro'), findsOneWidget);
   });
 
-  testWidgets('viewport larga: home usa grade sem overflow', (tester) async {
-    tester.view.physicalSize = const Size(1600, 1000);
+  testWidgets('viewport larga: home ocupa a tela toda, sem teto de 1040',
+      (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const NavalhaApp());
     await tester.pump();
     expect(find.text('SOU CLIENTE'), findsOneWidget);
     expect(find.text('SOU BARBEARIA'), findsOneWidget);
+    // Fundo/contêiner de ponta a ponta.
+    expect(tester.getSize(find.byType(ConteudoCentral)).width, 1920);
+    expect(tester.getSize(find.byType(CustomScrollView)).width, 1920);
+    // Conteúdo interno só com o padding confortável (48 de cada
+    // lado em 1920), bem além do antigo limite de 1040.
+    final grade = tester.getRect(find.byType(GradeResponsiva).first);
+    expect(grade.left, 48);
+    expect(grade.width, 1920 - 96);
+    expect(grade.width, greaterThan(1040));
+    // Os dois cartões de perfil dividem a largura lado a lado.
+    final cliente = tester.getRect(find.text('SOU CLIENTE'));
+    final barbearia = tester.getRect(find.text('SOU BARBEARIA'));
+    expect(barbearia.left, greaterThan(960));
+    expect((cliente.top - barbearia.top).abs(), lessThan(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('grade responsiva: 4 colunas no desktop, 1 no celular',
+      (tester) async {
+    Widget grade() => MaterialApp(
+          theme: navalhaTheme(),
+          home: Scaffold(
+            body: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                GradeResponsiva(filhos: [
+                  for (var i = 0; i < 6; i++)
+                    SizedBox(
+                      key: ValueKey('item-$i'),
+                      height: 80,
+                      child: Text('Item $i'),
+                    ),
+                ]),
+              ],
+            ),
+          ),
+        );
+
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(grade());
+    await tester.pump();
+    final primeiro = tester.getRect(find.byKey(const ValueKey('item-0')));
+    final quarto = tester.getRect(find.byKey(const ValueKey('item-3')));
+    final quinto = tester.getRect(find.byKey(const ValueKey('item-4')));
+    // 4 na primeira linha, ocupando a largura toda.
+    expect(quarto.top, primeiro.top);
+    expect(quarto.right, closeTo(1920, 1));
+    expect(quinto.top, greaterThan(primeiro.top));
+    expect(tester.takeException(), isNull);
+
+    // Celular: volta a 1 coluna, largura total sem overflow.
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpWidget(grade());
+    await tester.pump();
+    final itemCelular = tester.getRect(find.byKey(const ValueKey('item-0')));
+    final segundoCelular = tester.getRect(find.byKey(const ValueKey('item-1')));
+    expect(itemCelular.width, 390);
+    expect(segundoCelular.top, greaterThan(itemCelular.top));
     expect(tester.takeException(), isNull);
   });
 
@@ -224,8 +286,7 @@ void main() {
     expect(find.byTooltip('Excluir Rafael Souza'), findsNothing);
   });
 
-  testWidgets('gestão: excluir barbeiro e serviço de verdade',
-      (tester) async {
+  testWidgets('gestão: excluir barbeiro e serviço de verdade', (tester) async {
     _telaAlta(tester);
     await tester.pumpWidget(_appDono(const GestaoPage()));
     await tester.pump();

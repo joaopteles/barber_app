@@ -62,7 +62,7 @@ class ConfirmacaoPage extends StatelessWidget {
       ]),
       body: ConteudoCentral(
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: paddingPagina(context),
           children: [
             const SizedBox(height: AppSpacing.lg),
             Icon(

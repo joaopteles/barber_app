@@ -72,7 +72,7 @@ class MeusAgendamentosPage extends StatelessWidget {
                 ),
               )
             : ListView(
-                padding: const EdgeInsets.all(AppSpacing.md),
+                padding: paddingPagina(context),
                 children: [
                   for (final (barbearia, ag) in itens)
                     Card(

@@ -50,7 +50,7 @@ class _LoginPageState extends State<LoginPage> {
         appBar: AppBar(title: const Text('Conta da barbearia')),
         body: ConteudoCentral(
           child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: paddingPagina(context),
             children: [
               const SizedBox(height: AppSpacing.lg),
               AvatarNavalha(nome: usuario.nome, tamanho: 76),
@@ -104,7 +104,7 @@ class _LoginPageState extends State<LoginPage> {
       ),
       body: ConteudoCentral(
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: paddingPagina(context),
           children: [
             SeloAmbiente(isProd: Env.isProd, label: Env.label),
             const SizedBox(height: AppSpacing.md),

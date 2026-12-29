@@ -135,7 +135,7 @@ class _PainelDia extends StatelessWidget {
     final proximo = doDia.where((a) => a.inicio.isAfter(agora)).primeiroOuNulo;
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: paddingPagina(context),
       children: [
         Text(
           'PAINEL DO DIA',
@@ -318,7 +318,7 @@ class _MeuLink extends StatelessWidget {
     final link = barbearia.linkPublico;
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: paddingPagina(context),
       children: [
         Text(
           'MEU LINK',
@@ -489,7 +489,7 @@ class _Gestao extends StatelessWidget {
     final servicos = repo.servicos(barbearia.id);
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: paddingPagina(context),
       children: [
         Text(
           'GESTÃO',
@@ -980,7 +980,6 @@ class _ModalCancelamentoState extends State<_ModalCancelamento> {
   }
 }
 
-
 /// Conta autenticada sem barbearia vinculada: cria a dela aqui,
 /// em vez de cair na barbearia de demonstração.
 class _SemBarbeariaPage extends StatefulWidget {
@@ -1025,7 +1024,7 @@ class _SemBarbeariaPageState extends State<_SemBarbeariaPage> {
       appBar: AppBar(title: const SeloArea.barbearia()),
       body: ConteudoCentral(
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: paddingPagina(context),
           children: [
             SeloAmbiente(isProd: Env.isProd, label: Env.label),
             const SizedBox(height: AppSpacing.lg),
@@ -1055,8 +1054,7 @@ class _SemBarbeariaPageState extends State<_SemBarbeariaPage> {
               const SizedBox(height: AppSpacing.md),
               FilledButton(
                 onPressed: _salvando ? null : _criar,
-                child: Text(
-                    _salvando ? 'Criando...' : 'Criar minha barbearia'),
+                child: Text(_salvando ? 'Criando...' : 'Criar minha barbearia'),
               ),
             ],
           ],

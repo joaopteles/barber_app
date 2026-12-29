@@ -82,18 +82,18 @@ class BarbeariaPage extends StatelessWidget {
                       ),
                     ),
                     Positioned(
-                      left: AppSpacing.md,
+                      left: margemPagina(context),
                       top: 64,
                       child: const SeloArea.cliente(),
                     ),
                     Positioned(
-                      right: AppSpacing.md,
+                      right: margemPagina(context),
                       top: 64,
                       child: SeloAberto(aberto: aberto),
                     ),
                     Positioned(
-                      left: AppSpacing.md,
-                      right: AppSpacing.md,
+                      left: margemPagina(context),
+                      right: margemPagina(context),
                       bottom: AppSpacing.md,
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -141,7 +141,7 @@ class BarbeariaPage extends StatelessWidget {
               child: SeloAmbiente(isProd: Env.isProd, label: Env.label),
             ),
             SliverPadding(
-              padding: const EdgeInsets.all(AppSpacing.md),
+              padding: paddingPagina(context),
               sliver: SliverList.list(
                 children: [
                   Row(

@@ -75,8 +75,8 @@ class HomePage extends StatelessWidget {
                           ),
                         ),
                         Positioned(
-                          left: AppSpacing.md,
-                          right: AppSpacing.md,
+                          left: margemPagina(context),
+                          right: margemPagina(context),
                           bottom: AppSpacing.md,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,7 +104,7 @@ class HomePage extends StatelessWidget {
                   child: SeloAmbiente(isProd: Env.isProd, label: Env.label),
                 ),
                 SliverPadding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
+                  padding: paddingPagina(context),
                   sliver: SliverList.list(
                     children: [
                       if (state.aviso != null)

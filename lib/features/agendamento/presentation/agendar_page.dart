@@ -86,48 +86,50 @@ class _AgendarPageState extends State<AgendarPage> {
       ]),
       body: ConteudoCentral(
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: paddingPagina(context),
           children: [
             const SecaoTitulo('1 · Serviço'),
-            for (final s in servicos)
-              Card(
-                color: _servico?.id == s.id
-                    ? AppColors.dourado.withValues(alpha: 0.14)
-                    : null,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  side: BorderSide(
-                    color: _servico?.id == s.id
-                        ? AppColors.dourado
-                        : AppColors.grafiteBorda,
-                    width: _servico?.id == s.id ? 1.6 : 1,
-                  ),
-                ),
-                child: ListTile(
-                  leading: Icon(
-                    _servico?.id == s.id
-                        ? Icons.check_circle
-                        : Icons.content_cut,
-                    color: AppColors.ambar,
-                  ),
-                  title: Text(
-                    s.nome,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text('${s.duracaoMinutos} min'),
-                  trailing: Text(
-                    formatarPreco(s.preco),
-                    style: const TextStyle(
-                      color: AppColors.ambar,
-                      fontWeight: FontWeight.w800,
+            GradeResponsiva(filhos: [
+              for (final s in servicos)
+                Card(
+                  color: _servico?.id == s.id
+                      ? AppColors.dourado.withValues(alpha: 0.14)
+                      : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    side: BorderSide(
+                      color: _servico?.id == s.id
+                          ? AppColors.dourado
+                          : AppColors.grafiteBorda,
+                      width: _servico?.id == s.id ? 1.6 : 1,
                     ),
                   ),
-                  onTap: () => setState(() {
-                    _servico = s;
-                    _horario = null;
-                  }),
+                  child: ListTile(
+                    leading: Icon(
+                      _servico?.id == s.id
+                          ? Icons.check_circle
+                          : Icons.content_cut,
+                      color: AppColors.ambar,
+                    ),
+                    title: Text(
+                      s.nome,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text('${s.duracaoMinutos} min'),
+                    trailing: Text(
+                      formatarPreco(s.preco),
+                      style: const TextStyle(
+                        color: AppColors.ambar,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    onTap: () => setState(() {
+                      _servico = s;
+                      _horario = null;
+                    }),
+                  ),
                 ),
-              ),
+            ]),
             const SecaoTitulo('2 · Barbeiro'),
             SizedBox(
               height: 132,

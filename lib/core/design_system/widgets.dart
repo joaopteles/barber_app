@@ -241,20 +241,38 @@ class NotaEstrela extends StatelessWidget {
   }
 }
 
-/// Centraliza o conteúdo em telas largas (web) com largura de app.
+/// Margem lateral do conteúdo conforme a largura da tela:
+/// 16 no celular, crescendo no desktop sem virar faixa vazia —
+/// o app ocupa a tela toda no web (pedido do João, 29/12/2026).
+double margemPagina(BuildContext context) {
+  final largura = MediaQuery.sizeOf(context).width;
+  if (largura >= 1440) return 48;
+  if (largura >= 1024) return 32;
+  if (largura >= 600) return 24;
+  return AppSpacing.md;
+}
+
+/// Padding padrão das páginas: lateral responsiva (ver
+/// [margemPagina]) e respiro vertical confortável no desktop.
+EdgeInsets paddingPagina(BuildContext context) {
+  final largura = MediaQuery.sizeOf(context).width;
+  return EdgeInsets.symmetric(
+    horizontal: margemPagina(context),
+    vertical: largura >= 1024 ? AppSpacing.lg : AppSpacing.md,
+  );
+}
+
+/// Contêiner de página em tela cheia: fundos e heróis vão de
+/// ponta a ponta em qualquer largura (sem o teto de 1040px que
+/// deixava margens vazias no web). O respiro lateral fica no
+/// conteúdo interno, via [paddingPagina]/[margemPagina].
 class ConteudoCentral extends StatelessWidget {
-  const ConteudoCentral({super.key, required this.child, this.largura = 1040});
+  const ConteudoCentral({super.key, required this.child});
   final Widget child;
-  final double largura;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: largura),
-        child: child,
-      ),
-    );
+    return SizedBox(width: double.infinity, child: child);
   }
 }
 
@@ -425,8 +443,10 @@ class ModalNavalha extends StatelessWidget {
   }
 }
 
-/// Grade responsiva simples: 1 coluna no celular, 2+ em telas
-/// largas, para a web não parecer tela de celular esticada.
+/// Grade responsiva: 1 coluna no celular e até 4 em telas
+/// largas, aproveitando a largura toda do web. Nunca cria mais
+/// colunas do que itens, para poucos cartões preencherem a tela
+/// em vez de encolherem num canto.
 class GradeResponsiva extends StatelessWidget {
   const GradeResponsiva(
       {super.key, required this.filhos, this.minLargura = 320});
@@ -436,18 +456,22 @@ class GradeResponsiva extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (filhos.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, c) {
-        final colunas = c.maxWidth >= minLargura * 2 + 16 ? 2 : 1;
-        if (colunas == 1) {
+        const espaco = 16.0;
+        var colunas = ((c.maxWidth + espaco) / (minLargura + espaco)).floor();
+        if (colunas > 4) colunas = 4;
+        if (colunas > filhos.length) colunas = filhos.length;
+        if (colunas <= 1) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: filhos,
           );
         }
-        final largura = (c.maxWidth - 16) / 2;
+        final largura = (c.maxWidth - espaco * (colunas - 1)) / colunas;
         return Wrap(
-          spacing: 16,
+          spacing: espaco,
           runSpacing: 0,
           children: [
             for (final f in filhos) SizedBox(width: largura, child: f),
