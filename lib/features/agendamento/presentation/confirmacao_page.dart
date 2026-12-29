@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app_state.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
+import '../../../core/env.dart';
 import '../../../data/models.dart';
 import '../domain/agenda.dart';
 import 'agendar_page.dart';
@@ -34,11 +35,10 @@ class ConfirmacaoPage extends StatelessWidget {
 
     if (agendamento == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Agendamento'), actions: const [
-          Padding(
-              padding: EdgeInsets.only(right: 12),
-              child: Center(child: SeloArea.cliente()))
-        ]),
+        appBar: AppBar(
+          title: const Text('Agendamento'),
+          actions: [SeloAmbiente(isProd: Env.isProd, label: Env.label)],
+        ),
         body: const Center(child: Text('Agendamento não encontrado.')),
       );
     }
@@ -55,11 +55,10 @@ class ConfirmacaoPage extends StatelessWidget {
     final primeiroNome = agendamento.clienteNome.split(' ').first;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Agendamento'), actions: const [
-        Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: Center(child: SeloArea.cliente()))
-      ]),
+      appBar: AppBar(
+        title: const Text('Agendamento'),
+        actions: [SeloAmbiente(isProd: Env.isProd, label: Env.label)],
+      ),
       body: ConteudoCentral(
         child: ListView(
           padding: paddingPagina(context),
@@ -80,10 +79,7 @@ class ConfirmacaoPage extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              cancelado
-                  ? 'O horário foi liberado para outra pessoa.'
-                  : 'Te esperamos na ${barbearia.nome}. '
-                      'Chegue 5 minutos antes.',
+              cancelado ? '' : 'Chegue 5 min antes.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.cinza),
             ),
@@ -128,19 +124,6 @@ class ConfirmacaoPage extends StatelessWidget {
               ),
             ),
             if (!cancelado) ...[
-              const Card(
-                child: ListTile(
-                  leading: Icon(
-                    Icons.notifications_active,
-                    color: AppColors.ambar,
-                  ),
-                  title: Text('Lembrete garantido'),
-                  subtitle: Text(
-                    'Avisamos 1 dia antes e 2 horas antes do horário.',
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
               OutlinedButton.icon(
                 icon: const Icon(Icons.calendar_month),
                 label: const Text('Adicionar ao calendário'),
@@ -203,9 +186,8 @@ class ConfirmacaoPage extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.sm),
                   child: Text(
-                    'Cancelamento pelo app até '
-                    '${barbearia.antecedenciaCancelamentoHoras}h antes. '
-                    'Depois disso, fale direto com a barbearia.',
+                    'Cancelamento até '
+                    '${barbearia.antecedenciaCancelamentoHoras}h antes.',
                     style: const TextStyle(color: AppColors.cinza),
                     textAlign: TextAlign.center,
                   ),
@@ -219,7 +201,7 @@ class ConfirmacaoPage extends StatelessWidget {
                 ),
                 (rota) => rota.isFirst,
               ),
-              child: const Text('Ver meus agendamentos'),
+              child: const Text('Meus agendamentos'),
             ),
           ],
         ),

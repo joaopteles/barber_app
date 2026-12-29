@@ -43,26 +43,9 @@ class _GestaoPageState extends State<GestaoPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SeloArea.barbearia(),
-            Text(
-              barbearia.nome.toUpperCase(),
-              style: const TextStyle(fontSize: 18),
-            ),
-          ],
-        ),
+        title: Text(barbearia.nome.toUpperCase()),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.person),
-            tooltip: 'Ver como cliente (área do cliente)',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => BarbeariaPage(slug: barbearia.slug),
-              ),
-            ),
-          ),
+          SeloAmbiente(isProd: Env.isProd, label: Env.label),
           IconButton(
             icon: const Icon(Icons.visibility),
             tooltip: 'Ver página pública',
@@ -75,18 +58,11 @@ class _GestaoPageState extends State<GestaoPage> {
         ],
       ),
       body: ConteudoCentral(
-        child: Column(
-          children: [
-            SeloAmbiente(isProd: Env.isProd, label: Env.label),
-            Expanded(
-              child: switch (_aba) {
-                0 => _PainelDia(barbearia: barbearia),
-                1 => _MeuLink(barbearia: barbearia),
-                _ => _Gestao(barbearia: barbearia),
-              },
-            ),
-          ],
-        ),
+        child: switch (_aba) {
+          0 => _PainelDia(barbearia: barbearia),
+          1 => _MeuLink(barbearia: barbearia),
+          _ => _Gestao(barbearia: barbearia),
+        },
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _aba,
@@ -138,10 +114,6 @@ class _PainelDia extends StatelessWidget {
       padding: paddingPagina(context),
       children: [
         Text(
-          'PAINEL DO DIA',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        Text(
           formatarDataLonga(agora),
           style: const TextStyle(color: AppColors.cinza),
         ),
@@ -150,7 +122,7 @@ class _PainelDia extends StatelessWidget {
           children: [
             Expanded(
               child: _CartaoNumero(
-                rotulo: 'Faturamento previsto',
+                rotulo: 'Faturamento',
                 valor: formatarPreco(faturamento),
                 icone: Icons.payments,
               ),
@@ -158,7 +130,7 @@ class _PainelDia extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: _CartaoNumero(
-                rotulo: 'Atendimentos hoje',
+                rotulo: 'Atendimentos',
                 valor: '${doDia.length}',
                 icone: Icons.event_note,
               ),
@@ -192,13 +164,12 @@ class _PainelDia extends StatelessWidget {
             ),
           ),
         ],
-        const SecaoTitulo('Agenda por barbeiro'),
+        const SecaoTitulo('Agenda'),
         if (doDia.isEmpty)
           const Card(
             child: ListTile(
               leading: Icon(Icons.event_busy, color: AppColors.cinza),
               title: Text('Nenhum agendamento hoje'),
-              subtitle: Text('Compartilhe seu link para encher a agenda.'),
             ),
           ),
         for (final barbeiro in equipe) ...[
@@ -236,7 +207,7 @@ class _PainelDia extends StatelessWidget {
           ),
           if (doDia.where((a) => a.barbeiroId == barbeiro.id).isEmpty)
             const Text(
-              'Sem atendimentos hoje.',
+              'Nenhum.',
               style: TextStyle(color: AppColors.cinza),
             ),
           for (final a in doDia.where((a) => a.barbeiroId == barbeiro.id))
@@ -320,17 +291,6 @@ class _MeuLink extends StatelessWidget {
     return ListView(
       padding: paddingPagina(context),
       children: [
-        Text(
-          'MEU LINK',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const Text(
-          'Divulgue no WhatsApp, no Instagram e na porta da '
-          'barbearia. O cliente cai direto na sua página e agenda '
-          'sem baixar nada.',
-          style: TextStyle(color: AppColors.cinza),
-        ),
-        const SizedBox(height: AppSpacing.lg),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -366,7 +326,7 @@ class _MeuLink extends StatelessWidget {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Link copiado! É só colar e divulgar.'),
+                          content: Text('Link copiado.'),
                         ),
                       );
                     }
@@ -375,7 +335,7 @@ class _MeuLink extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.visibility),
-                  label: const Text('Ver como o cliente vê'),
+                  label: const Text('Ver página'),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => BarbeariaPage(slug: barbearia.slug),
@@ -386,12 +346,12 @@ class _MeuLink extends StatelessWidget {
             ),
           ),
         ),
-        const SecaoTitulo('Resultado do link'),
+        const SizedBox(height: AppSpacing.md),
         Row(
           children: [
             Expanded(
               child: _CartaoNumero(
-                rotulo: 'Agendamentos confirmados',
+                rotulo: 'Agendamentos',
                 valor: '$total',
                 icone: Icons.event_available,
               ),
@@ -399,7 +359,7 @@ class _MeuLink extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: _CartaoNumero(
-                rotulo: 'Nota da barbearia',
+                rotulo: 'Nota',
                 valor: barbearia.nota > 0
                     ? '★ ${formatarNota(barbearia.nota)}'
                     : '—',
@@ -448,12 +408,8 @@ class _Gestao extends StatelessWidget {
         onPrincipal: () => Navigator.of(context).pop(true),
         conteudo: Text(
           futuros > 0
-              ? 'Excluir "$nome"? Atenção: há $futuros agendamento(s) '
-                  'futuro(s) ligado(s) a este item. Eles continuam no '
-                  'histórico, mas o item some da página do cliente e '
-                  'não poderá ser escolhido em novos agendamentos.'
-              : 'Excluir "$nome"? Ele some da página do cliente e '
-                  'não poderá ser escolhido em novos agendamentos.',
+              ? 'Excluir "$nome"? Há $futuros agendamento(s) futuro(s) ligado(s).'
+              : 'Excluir "$nome"?',
         ),
       ),
     );
@@ -491,11 +447,6 @@ class _Gestao extends StatelessWidget {
     return ListView(
       padding: paddingPagina(context),
       children: [
-        Text(
-          'GESTÃO',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const SizedBox(height: AppSpacing.md),
         Card(
           child: ListTile(
             leading:
@@ -506,10 +457,7 @@ class _Gestao extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
             subtitle: Text(
-              'Status: ${barbearia.statusAssinatura.name} · '
-              '${equipe.length} barbeiro(s). Base R\$ 39,90 + '
-              'R\$ 14,90 por barbeiro adicional. Assinatura inativa '
-              'bloqueia o uso, sem apagar os dados.',
+              '${barbearia.statusAssinatura.name} · ${equipe.length} barbeiro(s)',
             ),
           ),
         ),
@@ -523,8 +471,7 @@ class _Gestao extends StatelessWidget {
                 subtitle: Text(
                   '${b.papel == Papel.dono ? 'Dono' : 'Barbeiro'} · '
                   'comissão ${b.comissaoPercentual}%'
-                  '${b.nota > 0 ? ' · ★ ${formatarNota(b.nota)}' : ''}'
-                  ' · toque para editar/foto',
+                  '${b.nota > 0 ? ' · ★ ${formatarNota(b.nota)}' : ''}',
                 ),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline, color: AppColors.erro),
@@ -584,8 +531,7 @@ class _Gestao extends StatelessWidget {
                 leading: const Icon(Icons.content_cut, color: AppColors.ambar),
                 title: Text(s.nome),
                 subtitle: Text(
-                  '${s.duracaoMinutos} min · ${formatarPreco(s.preco)}'
-                  ' · toque para editar nome, preço e duração',
+                  '${s.duracaoMinutos} min · ${formatarPreco(s.preco)}',
                 ),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline, color: AppColors.erro),
@@ -634,7 +580,7 @@ class _Gestao extends StatelessWidget {
             }
           },
         ),
-        const SecaoTitulo('Regra de cancelamento'),
+        const SecaoTitulo('Cancelamento'),
         Card(
           child: ListTile(
             leading: const Icon(Icons.timer, color: AppColors.ambar),
@@ -642,7 +588,6 @@ class _Gestao extends StatelessWidget {
               'Cliente pode cancelar até '
               '${barbearia.antecedenciaCancelamentoHoras}h antes',
             ),
-            subtitle: const Text('Toque para alterar (0 a 72 horas).'),
             onTap: () async {
               final horas = await showDialog<int>(
                 context: context,
@@ -662,7 +607,7 @@ class _Gestao extends StatelessWidget {
         const SizedBox(height: AppSpacing.lg),
         OutlinedButton.icon(
           icon: const Icon(Icons.logout),
-          label: const Text('Sair da conta'),
+          label: const Text('Sair'),
           onPressed: () async {
             await cubit.sair();
             if (context.mounted) Navigator.of(context).pop();
@@ -746,7 +691,6 @@ class _ModalServicoState extends State<_ModalServico> {
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(
               labelText: 'Nome do serviço',
-              hintText: 'Ex.: Corte + Barba',
               prefixIcon: Icon(Icons.content_cut),
             ),
           ),
@@ -760,7 +704,6 @@ class _ModalServicoState extends State<_ModalServico> {
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
                     labelText: 'Preço (R\$)',
-                    hintText: 'Ex.: 45,00',
                     prefixIcon: Icon(Icons.payments),
                   ),
                 ),
@@ -772,18 +715,11 @@ class _ModalServicoState extends State<_ModalServico> {
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'Duração (min)',
-                    hintText: 'Ex.: 40',
                     prefixIcon: Icon(Icons.schedule),
                   ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          const Text(
-            'A duração define quanto tempo o serviço ocupa na agenda '
-            'e quais horários livres o cliente vê.',
-            style: TextStyle(color: AppColors.cinza),
           ),
           if (_erro != null) ...[
             const SizedBox(height: AppSpacing.sm),
@@ -894,15 +830,14 @@ class _ModalBarbeiroState extends State<_ModalBarbeiro> {
                 _fotoDataUrl = null;
                 _url.clear();
               }),
-              child: const Text('Remover foto (usar iniciais)'),
+              child: const Text('Remover foto'),
             ),
           const SizedBox(height: AppSpacing.sm),
           TextField(
             controller: _url,
             keyboardType: TextInputType.url,
             decoration: const InputDecoration(
-              labelText: 'Ou cole a URL da foto',
-              hintText: 'https://…',
+              labelText: 'URL da foto',
               prefixIcon: Icon(Icons.link),
             ),
             onChanged: (_) => setState(() => _semFoto = false),
@@ -948,8 +883,8 @@ class _ModalCancelamentoState extends State<_ModalCancelamento> {
   @override
   Widget build(BuildContext context) {
     return ModalNavalha(
-      titulo: 'Antecedência de cancelamento',
-      rotuloPrincipal: 'Salvar regra',
+      titulo: 'Cancelamento',
+      rotuloPrincipal: 'Salvar',
       onPrincipal: () {
         final horas = int.tryParse(_horas.text.trim());
         if (horas == null || horas < 0 || horas > 72) {
@@ -966,7 +901,7 @@ class _ModalCancelamentoState extends State<_ModalCancelamento> {
             autofocus: true,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
-              labelText: 'Horas mínimas antes do horário',
+              labelText: 'Horas antes',
               prefixIcon: Icon(Icons.timer),
             ),
           ),
@@ -1021,25 +956,21 @@ class _SemBarbeariaPageState extends State<_SemBarbeariaPage> {
   Widget build(BuildContext context) {
     final usuario = context.watch<AppCubit>().state.usuario;
     return Scaffold(
-      appBar: AppBar(title: const SeloArea.barbearia()),
+      appBar: AppBar(
+        title: const Text('Criar barbearia'),
+        actions: [SeloAmbiente(isProd: Env.isProd, label: Env.label)],
+      ),
       body: ConteudoCentral(
         child: ListView(
           padding: paddingPagina(context),
           children: [
-            SeloAmbiente(isProd: Env.isProd, label: Env.label),
-            const SizedBox(height: AppSpacing.lg),
             Text(
-              'SUA CONTA AINDA NÃO TEM BARBEARIA',
+              'SUA BARBEARIA',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              usuario == null
-                  ? 'Faça login como barbearia para gerenciar sua agenda.'
-                  : 'Você entrou como ${usuario.email}, mas essa conta '
-                      'ainda não está vinculada a uma barbearia. Crie a '
-                      'sua para gerenciar equipe, serviços e agenda — '
-                      'a barbearia de demonstração não é sua.',
+              usuario == null ? 'Faça login.' : usuario.email,
               style: const TextStyle(color: AppColors.cinza),
             ),
             if (usuario != null) ...[
@@ -1047,14 +978,14 @@ class _SemBarbeariaPageState extends State<_SemBarbeariaPage> {
               TextField(
                 controller: _nome,
                 decoration: const InputDecoration(
-                  labelText: 'Nome da sua barbearia',
+                  labelText: 'Nome da barbearia',
                 ),
                 onSubmitted: (_) => _criar(),
               ),
               const SizedBox(height: AppSpacing.md),
               FilledButton(
                 onPressed: _salvando ? null : _criar,
-                child: Text(_salvando ? 'Criando...' : 'Criar minha barbearia'),
+                child: Text(_salvando ? 'Criando...' : 'Criar'),
               ),
             ],
           ],

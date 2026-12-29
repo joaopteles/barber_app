@@ -68,7 +68,7 @@ class _LoginPageState extends State<LoginPage> {
               const SizedBox(height: AppSpacing.lg),
               FilledButton.icon(
                 icon: const Icon(Icons.storefront),
-                label: const Text('Abrir painel da barbearia'),
+                label: const Text('Abrir painel'),
                 onPressed: () => Navigator.of(context).pushReplacement(
                   MaterialPageRoute(builder: (_) => const GestaoPage()),
                 ),
@@ -89,53 +89,13 @@ class _LoginPageState extends State<LoginPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          _criandoConta
-              ? 'Sou barbearia · Criar conta'
-              : 'Sou barbearia · Entrar',
-        ),
-        actions: [
-          if (!Env.isProd)
-            Chip(
-              label: Text(Env.label),
-              visualDensity: VisualDensity.compact,
-            ),
-        ],
+        title: Text(_criandoConta ? 'Criar conta' : 'Entrar'),
+        actions: [SeloAmbiente(isProd: Env.isProd, label: Env.label)],
       ),
       body: ConteudoCentral(
         child: ListView(
           padding: paddingPagina(context),
           children: [
-            SeloAmbiente(isProd: Env.isProd, label: Env.label),
-            const SizedBox(height: AppSpacing.md),
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: SeloArea.barbearia(),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            const Text(
-              'Esta é a entrada do dono/barbeiro. Cliente não '
-              'precisa de conta: agenda pelo link da barbearia.',
-              style: TextStyle(color: AppColors.cinza),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              _criandoConta
-                  ? 'SUA BARBEARIA\nNO NAVALHA'
-                  : 'BEM-VINDO\nDE VOLTA',
-              style: Theme.of(context).textTheme.displayMedium,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              _criandoConta
-                  ? 'Crie a conta, ganhe o link da sua barbearia e '
-                      'comece a receber agendamentos. Plano a partir '
-                      'de R\$ 39,90/mês, com teste grátis.'
-                  : 'Entre para ver a agenda, o link e a gestão '
-                      'da sua barbearia.',
-              style: const TextStyle(color: AppColors.cinza),
-            ),
-            const SizedBox(height: AppSpacing.lg),
             if (_criandoConta) ...[
               TextField(
                 controller: _nome,
@@ -151,7 +111,6 @@ class _LoginPageState extends State<LoginPage> {
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
                   labelText: 'Nome da barbearia',
-                  hintText: 'Ex.: Dom Corte',
                   prefixIcon: Icon(Icons.storefront),
                 ),
               ),
@@ -185,7 +144,7 @@ class _LoginPageState extends State<LoginPage> {
                 _carregando
                     ? 'Aguarde…'
                     : _criandoConta
-                        ? 'Criar conta e minha barbearia'
+                        ? 'Criar conta'
                         : 'Entrar',
               ),
             ),
@@ -225,9 +184,7 @@ class _LoginPageState extends State<LoginPage> {
                 _erro = null;
               }),
               child: Text(
-                _criandoConta
-                    ? 'Já tenho conta — entrar'
-                    : 'Ainda não tenho conta — criar a minha',
+                _criandoConta ? 'Já tenho conta' : 'Criar conta',
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -237,7 +194,7 @@ class _LoginPageState extends State<LoginPage> {
                   Icons.science,
                   color: AppColors.ambar,
                 ),
-                title: const Text('Conta demo da Dom Corte'),
+                title: const Text('Conta demo'),
                 subtitle: const Text(
                   '${AuthRepositoryFake.emailDemo} · '
                   'senha ${AuthRepositoryFake.senhaDemo}',
@@ -252,15 +209,6 @@ class _LoginPageState extends State<LoginPage> {
                   },
                   child: const Text('Usar'),
                 ),
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.only(top: AppSpacing.md),
-              child: Text(
-                'Conta real no Firebase Auth. A conta demo acima só '
-                'funciona se o app cair para o modo demonstração.',
-                style: TextStyle(color: AppColors.cinza, fontSize: 12),
-                textAlign: TextAlign.center,
               ),
             ),
           ],

@@ -25,7 +25,10 @@ class BarbeariaPage extends StatelessWidget {
 
     if (barbearia == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('NAVALHA')),
+        appBar: AppBar(
+          title: const Text('NAVALHA'),
+          actions: [SeloAmbiente(isProd: Env.isProd, label: Env.label)],
+        ),
         body: const Center(
           child: Padding(
             padding: EdgeInsets.all(AppSpacing.lg),
@@ -66,6 +69,7 @@ class BarbeariaPage extends StatelessWidget {
               expandedHeight: 300,
               pinned: true,
               backgroundColor: AppColors.grafite,
+              actions: [SeloAmbiente(isProd: Env.isProd, label: Env.label)],
               flexibleSpace: FlexibleSpaceBar(
                 background: Stack(
                   fit: StackFit.expand,
@@ -83,11 +87,6 @@ class BarbeariaPage extends StatelessWidget {
                     ),
                     Positioned(
                       left: margemPagina(context),
-                      top: 64,
-                      child: const SeloArea.cliente(),
-                    ),
-                    Positioned(
-                      right: margemPagina(context),
                       top: 64,
                       child: SeloAberto(aberto: aberto),
                     ),
@@ -125,7 +124,6 @@ class BarbeariaPage extends StatelessWidget {
                                 ),
                                 NotaEstrela(
                                   nota: barbearia.nota,
-                                  avaliacoes: barbearia.avaliacoes,
                                 ),
                               ],
                             ),
@@ -136,9 +134,6 @@ class BarbeariaPage extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
-            SliverToBoxAdapter(
-              child: SeloAmbiente(isProd: Env.isProd, label: Env.label),
             ),
             SliverPadding(
               padding: paddingPagina(context),
@@ -167,18 +162,15 @@ class BarbeariaPage extends StatelessWidget {
                     Text(barbearia.descricao),
                   ],
                   const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Seg a sex 9h–19h · Sáb 8h–16h · '
-                    'Cancelamento até '
-                    '${barbearia.antecedenciaCancelamentoHoras}h antes · '
-                    'Pagamento no local',
+                  const Text(
+                    'Seg–sex 9h–19h · Sáb 8h–16h',
                     style: const TextStyle(color: AppColors.cinza),
                   ),
                   if (!barbearia.assinaturaLiberada)
                     const Card(
                       child: ListTile(
                         leading: Icon(Icons.lock, color: AppColors.erro),
-                        title: Text('Agendamento indisponível no momento'),
+                        title: Text('Agendamento indisponível'),
                       ),
                     ),
                   const SecaoTitulo('Serviços'),
@@ -190,31 +182,14 @@ class BarbeariaPage extends StatelessWidget {
                             s.nome,
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
-                          subtitle: Text(
-                            '${s.duracaoMinutos} min'
-                            '${s.descricao.isEmpty ? '' : ' · ${s.descricao}'}',
-                          ),
-                          trailing: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                formatarPreco(s.preco),
-                                style: const TextStyle(
-                                  color: AppColors.ambar,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const Text(
-                                'Agendar',
-                                style: TextStyle(
-                                  color: AppColors.dourado,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
+                          subtitle: Text('${s.duracaoMinutos} min'),
+                          trailing: Text(
+                            formatarPreco(s.preco),
+                            style: const TextStyle(
+                              color: AppColors.ambar,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                            ),
                           ),
                           onTap: barbearia.assinaturaLiberada
                               ? () => Navigator.of(context).push(
@@ -263,20 +238,6 @@ class BarbeariaPage extends StatelessWidget {
                                     ),
                                   ),
                                   NotaEstrela(nota: b.nota),
-                                  Text(
-                                    b.especialidade.isEmpty
-                                        ? (b.papel == Papel.dono
-                                            ? 'Dono e barbeiro'
-                                            : 'Barbeiro')
-                                        : b.especialidade,
-                                    textAlign: TextAlign.center,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: AppColors.cinza,
-                                      fontSize: 12,
-                                    ),
-                                  ),
                                 ],
                               ),
                             ),
@@ -302,7 +263,7 @@ class BarbeariaPage extends StatelessWidget {
                   TextButton.icon(
                     icon: const Icon(Icons.storefront),
                     label: const Text(
-                      'É a sua barbearia? Abrir o painel da barbearia',
+                      'Painel da barbearia',
                     ),
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(

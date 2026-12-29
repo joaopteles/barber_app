@@ -29,15 +29,10 @@ Future<void> main() async {
     } catch (e) {
       // Firestore em modo produção nega tudo até publicar
       // firestore.rules: Auth continua real, dados caem para seed.
-      aviso =
-          'Firebase Auth conectado (${Env.label}), mas o Firestore '
-          'ainda não liberou os dados — falta publicar as regras '
-          '(firestore.rules). Mostrando dados de demonstração.';
+      aviso = 'Dados de demonstração.';
     }
   } catch (e) {
-    aviso =
-        'Não consegui conectar no Firebase (${Env.label}). '
-        'Rodando em modo demonstração local.';
+    aviso = 'Dados de demonstração.';
   }
 
   runApp(NavalhaApp(repo: repo, auth: auth, aviso: aviso));

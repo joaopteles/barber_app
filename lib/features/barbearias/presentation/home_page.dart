@@ -6,7 +6,6 @@ import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
 import '../../../core/env.dart';
 import '../../../core/pwa_install.dart';
-import '../../../data/models.dart';
 import '../../agendamento/presentation/meus_agendamentos_page.dart';
 import '../../auth/presentation/login_page.dart';
 import '../../gestao/presentation/gestao_page.dart';
@@ -39,11 +38,7 @@ class HomePage extends StatelessWidget {
                     ),
                   ),
                   actions: [
-                    if (!Env.isProd)
-                      Chip(
-                        label: Text(Env.label),
-                        visualDensity: VisualDensity.compact,
-                      ),
+                    SeloAmbiente(isProd: Env.isProd, label: Env.label),
                     IconButton(
                       icon: Icon(
                         state.logado ? Icons.person : Icons.login,
@@ -86,22 +81,12 @@ class HomePage extends StatelessWidget {
                                 style:
                                     Theme.of(context).textTheme.displayMedium,
                               ),
-                              const SizedBox(height: AppSpacing.sm),
-                              const Text(
-                                'A barbearia divulga o link dela, você '
-                                'escolhe serviço, barbeiro e horário. '
-                                'Paga no local.',
-                                style: TextStyle(color: AppColors.cinza),
-                              ),
                             ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: SeloAmbiente(isProd: Env.isProd, label: Env.label),
                 ),
                 SliverPadding(
                   padding: paddingPagina(context),
@@ -114,20 +99,15 @@ class HomePage extends StatelessWidget {
                               Icons.cloud_off,
                               color: AppColors.ambar,
                             ),
-                            title: const Text('Modo demonstração'),
-                            subtitle: Text(state.aviso!),
+                            title: Text(state.aviso!),
                           ),
                         ),
                       const _BotaoInstalar(),
-                      const SecaoTitulo('Como você quer entrar?'),
                       GradeResponsiva(filhos: [
                         _CartaoPerfil(
                           icone: Icons.person,
                           titulo: 'Sou cliente',
-                          subtitulo: 'Quero agendar um horário. Você cai na '
-                              'página da barbearia, escolhe serviço, '
-                              'barbeiro e horário, e paga no local.',
-                          rotuloBotao: 'Agendar na ${demo.nome}',
+                          rotuloBotao: 'Agendar',
                           destaque: false,
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
@@ -138,12 +118,7 @@ class HomePage extends StatelessWidget {
                         _CartaoPerfil(
                           icone: Icons.storefront,
                           titulo: 'Sou barbearia',
-                          subtitulo: 'Quero gerenciar minha agenda, meu link, '
-                              'minha equipe e meus serviços. '
-                              'Plano a partir de R\$ 39,90/mês.',
-                          rotuloBotao: state.logado
-                              ? 'Abrir painel da minha barbearia'
-                              : 'Entrar ou criar conta da barbearia',
+                          rotuloBotao: state.logado ? 'Abrir painel' : 'Entrar',
                           destaque: true,
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
@@ -154,9 +129,7 @@ class HomePage extends StatelessWidget {
                           ),
                         ),
                       ]),
-                      const SecaoTitulo('Experimente pelo link'),
-                      _CartaoBarbearia(barbearia: demo),
-                      const SecaoTitulo('Acesso rápido'),
+                      const SizedBox(height: AppSpacing.md),
                       Card(
                         child: ListTile(
                           leading: const Icon(
@@ -164,9 +137,6 @@ class HomePage extends StatelessWidget {
                             color: AppColors.ambar,
                           ),
                           title: const Text('Meus agendamentos'),
-                          subtitle: const Text(
-                            'Ver, cancelar ou remarcar',
-                          ),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
@@ -174,15 +144,6 @@ class HomePage extends StatelessWidget {
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      const Text(
-                        'Cada barbearia tem sua página e seu link '
-                        'próprio para divulgar no WhatsApp e no '
-                        'Instagram. O cliente agenda em menos de um '
-                        'minuto, sem baixar nada.',
-                        style: TextStyle(color: AppColors.cinza),
-                        textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: AppSpacing.xl),
                     ],
@@ -193,81 +154,6 @@ class HomePage extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _CartaoBarbearia extends StatelessWidget {
-  const _CartaoBarbearia({required this.barbearia});
-  final Barbearia barbearia;
-
-  @override
-  Widget build(BuildContext context) {
-    final repo = context.read<AppCubit>().repo;
-    final aberto = barbeariaAberta(repo.barbeiros(barbearia.id));
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => BarbeariaPage(slug: barbearia.slug),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                FotoNavalha(
-                    url: barbearia.capaUrl,
-                    altura: 170,
-                    largura: double.infinity),
-                Positioned(
-                  left: AppSpacing.md,
-                  top: AppSpacing.md,
-                  child: SeloAberto(aberto: aberto),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Row(
-                children: [
-                  AvatarNavalha(
-                    nome: barbearia.nome,
-                    fotoUrl: barbearia.fotoUrl,
-                    tamanho: 56,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          barbearia.nome,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        NotaEstrela(
-                          nota: barbearia.nota,
-                          avaliacoes: barbearia.avaliacoes,
-                        ),
-                        Text(
-                          barbearia.linkPublico,
-                          style: const TextStyle(
-                            color: AppColors.ambar,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -288,7 +174,7 @@ class _BotaoInstalar extends StatelessWidget {
             if (!ok && context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Instalação cancelada. Sem problema!'),
+                  content: Text('Instalação cancelada.'),
                 ),
               );
             }
@@ -304,8 +190,7 @@ class _BotaoInstalar extends StatelessWidget {
             leading: Icon(Icons.ios_share),
             title: Text('Instalar no iPhone'),
             subtitle: Text(
-              'Toque em Compartilhar e depois em '
-              '"Adicionar à Tela de Início".',
+              'Compartilhar → Adicionar à Tela de Início',
             ),
           ),
         ),
@@ -321,7 +206,6 @@ class _CartaoPerfil extends StatelessWidget {
   const _CartaoPerfil({
     required this.icone,
     required this.titulo,
-    required this.subtitulo,
     required this.rotuloBotao,
     required this.destaque,
     required this.onTap,
@@ -329,7 +213,6 @@ class _CartaoPerfil extends StatelessWidget {
 
   final IconData icone;
   final String titulo;
-  final String subtitulo;
   final String rotuloBotao;
   final bool destaque;
   final VoidCallback onTap;
@@ -374,11 +257,6 @@ class _CartaoPerfil extends StatelessWidget {
                   ),
                   const Icon(Icons.chevron_right),
                 ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                subtitulo,
-                style: const TextStyle(color: AppColors.cinza),
               ),
               const SizedBox(height: AppSpacing.md),
               if (destaque)

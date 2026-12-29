@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../app_state.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
+import '../../../core/env.dart';
 import '../../../data/models.dart';
 import '../domain/agenda.dart';
 import 'agendar_page.dart';
@@ -34,11 +35,10 @@ class MeusAgendamentosPage extends StatelessWidget {
     itens.sort((x, y) => x.$2.inicio.compareTo(y.$2.inicio));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Meus agendamentos'), actions: const [
-        Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: Center(child: SeloArea.cliente()))
-      ]),
+      appBar: AppBar(
+        title: const Text('Meus agendamentos'),
+        actions: [SeloAmbiente(isProd: Env.isProd, label: Env.label)],
+      ),
       body: ConteudoCentral(
         child: itens.isEmpty
             ? const Center(
@@ -59,13 +59,6 @@ class MeusAgendamentosPage extends StatelessWidget {
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
                         ),
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        'Abra o link da sua barbearia e escolha '
-                        'um horário.',
-                        style: TextStyle(color: AppColors.cinza),
-                        textAlign: TextAlign.center,
                       ),
                     ],
                   ),
@@ -103,9 +96,8 @@ class MeusAgendamentosPage extends StatelessWidget {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          'Cancelamento pelo app até '
-                                          '${barbearia.antecedenciaCancelamentoHoras}h '
-                                          'antes. Fale com a barbearia.',
+                                          'Cancelamento até '
+                                          '${barbearia.antecedenciaCancelamentoHoras}h antes.',
                                         ),
                                       ),
                                     );
@@ -138,15 +130,6 @@ class MeusAgendamentosPage extends StatelessWidget {
                             : null,
                       ),
                     ),
-                  const Padding(
-                    padding: EdgeInsets.only(top: AppSpacing.md),
-                    child: Text(
-                      'O cancelamento respeita a antecedência definida '
-                      'por cada barbearia. Lembrete 1 dia e 2 horas '
-                      'antes do horário.',
-                      style: TextStyle(color: AppColors.cinza),
-                    ),
-                  ),
                 ],
               ),
       ),

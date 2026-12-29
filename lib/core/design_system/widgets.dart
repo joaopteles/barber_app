@@ -200,7 +200,7 @@ class SeloAberto extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(
-            aberto ? 'Aberto agora' : 'Fechado agora',
+            aberto ? 'Aberto' : 'Fechado',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 12,
@@ -215,9 +215,8 @@ class SeloAberto extends StatelessWidget {
 
 /// Nota com estrela dourada.
 class NotaEstrela extends StatelessWidget {
-  const NotaEstrela({super.key, required this.nota, this.avaliacoes});
+  const NotaEstrela({super.key, required this.nota});
   final double nota;
-  final int? avaliacoes;
 
   @override
   Widget build(BuildContext context) {
@@ -231,11 +230,6 @@ class NotaEstrela extends StatelessWidget {
           formatarNota(nota),
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
-        if (avaliacoes != null)
-          Text(
-            ' ($avaliacoes avaliações)',
-            style: const TextStyle(color: AppColors.cinza),
-          ),
       ],
     );
   }
@@ -276,8 +270,8 @@ class ConteudoCentral extends StatelessWidget {
   }
 }
 
-/// Selo de ambiente: em QA é uma faixa bem visível no topo para
-/// ninguém confundir teste com produção; em produção, nada.
+/// Selo discreto de ambiente: só "QA" num chip pequeno, para
+/// uso no canto da AppBar. Em produção, nada.
 class SeloAmbiente extends StatelessWidget {
   const SeloAmbiente({super.key, required this.isProd, this.label = 'QA'});
 
@@ -287,77 +281,10 @@ class SeloAmbiente extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isProd) return const SizedBox.shrink();
-    return Container(
-      width: double.infinity,
-      color: AppColors.ambar,
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.science, size: 16, color: Colors.black),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              'AMBIENTE $label — dados de teste, não é produção',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.black,
-                fontWeight: FontWeight.w900,
-                fontSize: 12,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Identificação permanente da área atual (cliente x barbearia),
-/// para a pessoa sempre saber onde está.
-class SeloArea extends StatelessWidget {
-  const SeloArea.cliente({super.key})
-      : texto = 'ÁREA DO CLIENTE',
-        icone = Icons.person,
-        destaque = false;
-
-  const SeloArea.barbearia({super.key})
-      : texto = 'PAINEL DA BARBEARIA',
-        icone = Icons.storefront,
-        destaque = true;
-
-  final String texto;
-  final IconData icone;
-  final bool destaque;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color:
-            destaque ? AppColors.dourado : Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.dourado),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icone,
-              size: 14, color: destaque ? Colors.black : AppColors.ambar),
-          const SizedBox(width: 5),
-          Text(
-            texto,
-            style: TextStyle(
-              color: destaque ? Colors.black : Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.8,
-            ),
-          ),
-        ],
-      ),
+    return Chip(
+      label: Text(label),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
 }

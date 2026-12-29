@@ -46,18 +46,18 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('home mostra a marca e a entrada pelo link da Dom Corte',
+  testWidgets('home simplificada mostra marca, perfis e selo QA',
       (tester) async {
     _telaAlta(tester);
     await tester.pumpWidget(const NavalhaApp());
     await tester.pump();
     expect(find.text('NAVALHA'), findsWidgets);
-    expect(find.text('Dom Corte'), findsWidgets);
+    expect(find.text('Dom Corte'), findsNothing);
     expect(find.text('SOU CLIENTE'), findsOneWidget);
     expect(find.text('SOU BARBEARIA'), findsOneWidget);
-    expect(find.textContaining('AMBIENTE QA'), findsOneWidget);
-    expect(find.text('https://joaopteles.github.io/barber_app/#/b/domcorte'),
-        findsOneWidget);
+    expect(find.text('QA'), findsOneWidget);
+    expect(find.textContaining('AMBIENTE QA'), findsNothing);
+    expect(find.textContaining('dados de teste'), findsNothing);
   });
 
   testWidgets('página da barbearia pelo slug tem identidade e serviços',
@@ -66,7 +66,8 @@ void main() {
     await tester.pumpWidget(_app(const BarbeariaPage(slug: 'domcorte')));
     await tester.pump();
     expect(find.text('DOM CORTE'), findsOneWidget);
-    expect(find.text('ÁREA DO CLIENTE'), findsOneWidget);
+    expect(find.text('ÁREA DO CLIENTE'), findsNothing);
+    expect(find.text('QA'), findsOneWidget);
     expect(find.textContaining('4,9'), findsWidgets);
     await tester.scrollUntilVisible(
       find.text('Corte + Barba'),
@@ -97,7 +98,7 @@ void main() {
     expect(find.textContaining('TÁ AGENDADO'), findsOneWidget);
     expect(find.textContaining('no local'), findsWidgets);
     await tester.scrollUntilVisible(
-      find.text('Adicionar ao calendário'),
+      find.text('Remarcar'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -110,9 +111,11 @@ void main() {
     _telaAlta(tester);
     await tester.pumpWidget(_appDono(const GestaoPage()));
     await tester.pump();
-    expect(find.text('PAINEL DO DIA'), findsOneWidget);
-    expect(find.text('PAINEL DA BARBEARIA'), findsOneWidget);
-    expect(find.text('Faturamento previsto'), findsOneWidget);
+    expect(find.text('PAINEL DO DIA'), findsNothing);
+    expect(find.text('PAINEL DA BARBEARIA'), findsNothing);
+    expect(find.text('DOM CORTE'), findsOneWidget);
+    expect(find.text('QA'), findsOneWidget);
+    expect(find.text('Faturamento'), findsOneWidget);
     expect(find.text('Meu link'), findsOneWidget);
     expect(find.text('Gestão'), findsOneWidget);
   });
@@ -122,9 +125,9 @@ void main() {
     _telaAlta(tester);
     await tester.pumpWidget(const NavalhaApp());
     await tester.pump();
-    await tester.tap(find.text('Agendar na Dom Corte'));
+    await tester.tap(find.text('Agendar'));
     await tester.pumpAndSettle();
-    expect(find.text('ÁREA DO CLIENTE'), findsOneWidget);
+    expect(find.text('ÁREA DO CLIENTE'), findsNothing);
     expect(find.text('DOM CORTE'), findsOneWidget);
   });
 
@@ -200,7 +203,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Editar barbeiro'), findsOneWidget);
     expect(find.text('Escolher foto'), findsOneWidget);
-    expect(find.text('Ou cole a URL da foto'), findsOneWidget);
+    expect(find.text('URL da foto'), findsOneWidget);
     expect(find.text('Salvar barbeiro'), findsOneWidget);
   });
 
@@ -281,7 +284,7 @@ void main() {
     _telaAlta(tester);
     await tester.pumpWidget(_app(const GestaoPage()));
     await tester.pump();
-    expect(find.textContaining('AINDA NÃO TEM BARBEARIA'), findsOneWidget);
+    expect(find.text('SUA BARBEARIA'), findsOneWidget);
     expect(find.text('Rafael Souza'), findsNothing);
     expect(find.byTooltip('Excluir Rafael Souza'), findsNothing);
   });

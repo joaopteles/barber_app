@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../app_state.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
+import '../../../core/env.dart';
 import '../../../data/models.dart';
 import '../../auth/domain/auth_repository.dart';
 import '../domain/agenda.dart';
@@ -78,17 +79,15 @@ class _AgendarPageState extends State<AgendarPage> {
               );
 
     return Scaffold(
-      appBar:
-          AppBar(title: Text('Agendar · ${barbearia.nome}'), actions: const [
-        Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: Center(child: SeloArea.cliente()))
-      ]),
+      appBar: AppBar(
+        title: Text(barbearia.nome),
+        actions: [SeloAmbiente(isProd: Env.isProd, label: Env.label)],
+      ),
       body: ConteudoCentral(
         child: ListView(
           padding: paddingPagina(context),
           children: [
-            const SecaoTitulo('1 · Serviço'),
+            const SecaoTitulo('Serviço'),
             GradeResponsiva(filhos: [
               for (final s in servicos)
                 Card(
@@ -130,7 +129,7 @@ class _AgendarPageState extends State<AgendarPage> {
                   ),
                 ),
             ]),
-            const SecaoTitulo('2 · Barbeiro'),
+            const SecaoTitulo('Barbeiro'),
             SizedBox(
               height: 132,
               child: ListView.separated(
@@ -142,7 +141,7 @@ class _AgendarPageState extends State<AgendarPage> {
                   if (i == 0) {
                     return _CartaoBarbeiro(
                       nome: 'Qualquer um',
-                      detalhe: 'Primeiro livre',
+                      detalhe: '',
                       selecionado: _qualquerUm,
                       onTap: () => setState(() {
                         _qualquerUm = true;
@@ -166,7 +165,7 @@ class _AgendarPageState extends State<AgendarPage> {
                 },
               ),
             ),
-            const SecaoTitulo('3 · Dia e horário'),
+            const SecaoTitulo('Horário'),
             SizedBox(
               height: 72,
               child: ListView.builder(
@@ -201,10 +200,7 @@ class _AgendarPageState extends State<AgendarPage> {
               const Card(
                 child: ListTile(
                   leading: Icon(Icons.event_busy, color: AppColors.cinza),
-                  title: Text('Sem horários livres neste dia'),
-                  subtitle: Text(
-                    'Tente outro dia — domingo a barbearia fecha.',
-                  ),
+                  title: Text('Sem horários neste dia'),
                 ),
               )
             else
@@ -220,13 +216,7 @@ class _AgendarPageState extends State<AgendarPage> {
                     ),
                 ],
               ),
-            const SecaoTitulo('4 · Seus dados'),
-            const Text(
-              'Sem cadastro: só nome e WhatsApp para a barbearia '
-              'confirmar e te lembrar do horário.',
-              style: TextStyle(color: AppColors.cinza),
-            ),
-            const SizedBox(height: AppSpacing.md),
+            const SecaoTitulo('Seus dados'),
             TextField(
               controller: _nome,
               textCapitalization: TextCapitalization.words,
@@ -264,14 +254,13 @@ class _AgendarPageState extends State<AgendarPage> {
                   subtitle: Text(
                     '${formatarDataLonga(_horario!)} às '
                     '${formatarHora(_horario!)} · '
-                    '${_qualquerUm ? 'primeiro barbeiro livre' : _barbeiro!.nome}'
-                    ' · pagamento no local',
+                    '${_qualquerUm ? 'qualquer barbeiro' : _barbeiro!.nome}',
                   ),
                 ),
               ),
             FilledButton.icon(
               icon: const Icon(Icons.check_circle),
-              label: const Text('Confirmar agendamento'),
+              label: const Text('Confirmar'),
               onPressed: (_servico == null || _horario == null)
                   ? null
                   : () => _confirmar(context, barbearia, equipe),
