@@ -43,7 +43,8 @@ class AppState {
 
 class AppCubit extends Cubit<AppState> {
   AppCubit(this.repo, this.auth, {String? aviso})
-      : super(AppState(barbearias: repo.barbearias(), versao: 0, aviso: aviso)) {
+      : super(
+            AppState(barbearias: repo.barbearias(), versao: 0, aviso: aviso)) {
     _restaurar();
   }
 
@@ -113,6 +114,25 @@ class AppCubit extends Cubit<AppState> {
     );
     usuario = await auth.atualizarPerfil(
       usuario.copyWith(barbeariaId: barbearia.id),
+    );
+    _emitir(usuario: usuario);
+    return usuario;
+  }
+
+  /// Conta logada ainda sem barbearia vinculada (ex.: entrou com
+  /// Google ou conta antiga): cria a barbearia dela e vincula.
+  /// Sem isso, a gestão NÃO deve cair numa barbearia de demonstração.
+  Future<Usuario> criarMinhaBarbearia(String nomeBarbearia) async {
+    final atual = state.usuario;
+    if (atual == null) {
+      throw StateError('Faça login para criar sua barbearia.');
+    }
+    final barbearia = repo.criarBarbearia(
+      nomeBarbearia: nomeBarbearia,
+      nomeDono: atual.nome,
+    );
+    final usuario = await auth.atualizarPerfil(
+      atual.copyWith(barbeariaId: barbearia.id),
     );
     _emitir(usuario: usuario);
     return usuario;

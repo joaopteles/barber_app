@@ -333,23 +333,35 @@ class RepositorioFirestore implements Repositorio {
   }
 
   @override
-  void excluirBarbeiro(String barbeiroId) {
+  Future<void> excluirBarbeiro(String barbeiroId) async {
+    final removido = _barbeiros.where((b) => b.id == barbeiroId).primeiroOuNulo;
     _barbeiros.removeWhere((b) => b.id == barbeiroId);
-    _db.collection('barbeiros').doc(barbeiroId).delete().catchError(
-      (Object e) {
-        ultimoErro = '$e';
-      },
-    );
+    try {
+      await _db.collection('barbeiros').doc(barbeiroId).delete();
+    } catch (e) {
+      // Sem permissão (ex.: item de outra barbearia): restaura o
+      // cache e propaga para a UI avisar, em vez de sumir e voltar.
+      if (removido != null) _barbeiros.add(removido);
+      ultimoErro = '$e';
+      throw StateError(
+          'Não foi possível excluir o barbeiro. Só o dono da '
+          'barbearia dele pode excluir.');
+    }
   }
 
   @override
-  void excluirServico(String servicoId) {
+  Future<void> excluirServico(String servicoId) async {
+    final removido = _servicos.where((s) => s.id == servicoId).primeiroOuNulo;
     _servicos.removeWhere((s) => s.id == servicoId);
-    _db.collection('servicos').doc(servicoId).delete().catchError(
-      (Object e) {
-        ultimoErro = '$e';
-      },
-    );
+    try {
+      await _db.collection('servicos').doc(servicoId).delete();
+    } catch (e) {
+      if (removido != null) _servicos.add(removido);
+      ultimoErro = '$e';
+      throw StateError(
+          'Não foi possível excluir o serviço. Só o dono da '
+          'barbearia dele pode excluir.');
+    }
   }
 
   @override

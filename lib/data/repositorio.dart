@@ -25,8 +25,8 @@ abstract class Repositorio {
   Barbeiro adicionarBarbeiro(String barbeariaId, String nome,
       {String? fotoUrl});
   Barbeiro salvarBarbeiro(Barbeiro barbeiro);
-  void excluirBarbeiro(String barbeiroId);
-  void excluirServico(String servicoId);
+  Future<void> excluirBarbeiro(String barbeiroId);
+  Future<void> excluirServico(String servicoId);
   Servico salvarServico(Servico servico);
   void atualizarBarbearia(Barbearia barbearia);
 
@@ -324,11 +324,11 @@ class RepositorioSeed implements Repositorio {
   }
 
   @override
-  void excluirBarbeiro(String barbeiroId) =>
+  Future<void> excluirBarbeiro(String barbeiroId) async =>
       _barbeiros.removeWhere((b) => b.id == barbeiroId);
 
   @override
-  void excluirServico(String servicoId) =>
+  Future<void> excluirServico(String servicoId) async =>
       _servicos.removeWhere((s) => s.id == servicoId);
 
   @override

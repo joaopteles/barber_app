@@ -30,10 +30,16 @@ class _GestaoPageState extends State<GestaoPage> {
     final cubit = context.watch<AppCubit>();
     final repo = cubit.repo;
     final usuario = cubit.state.usuario;
-    final barbearia = repo.barbearias().firstWhere(
-          (b) => b.id == (usuario?.barbeariaId ?? 'b1'),
-          orElse: () => repo.barbearias().first,
-        );
+    // Sem fallback para barbearia demo: conta sem vínculo não pode
+    // gerenciar (nem tentar excluir itens de) outra barbearia —
+    // as regras do Firestore negam e parecia bug de exclusão.
+    final barbearia = repo
+        .barbearias()
+        .where((b) => b.id == usuario?.barbeariaId)
+        .primeiroOuNulo;
+    if (barbearia == null) {
+      return const _SemBarbeariaPage();
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -430,7 +436,7 @@ class _Gestao extends StatelessWidget {
     required String titulo,
     required String nome,
     required int futuros,
-    required VoidCallback excluir,
+    required Future<void> Function() excluir,
   }) async {
     final cubit = context.read<AppCubit>();
     final ok = await showDialog<bool>(
@@ -452,8 +458,26 @@ class _Gestao extends StatelessWidget {
       ),
     );
     if (ok == true) {
-      excluir();
-      cubit.recarregar();
+      try {
+        await excluir();
+        cubit.recarregar();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('"$nome" excluído.')),
+          );
+        }
+      } catch (e) {
+        cubit.recarregar();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(e is StateError
+                  ? e.message
+                  : 'Não foi possível excluir "$nome". Tente de novo.'),
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -951,6 +975,92 @@ class _ModalCancelamentoState extends State<_ModalCancelamento> {
             Text(_erro!, style: const TextStyle(color: AppColors.erro)),
           ],
         ],
+      ),
+    );
+  }
+}
+
+
+/// Conta autenticada sem barbearia vinculada: cria a dela aqui,
+/// em vez de cair na barbearia de demonstração.
+class _SemBarbeariaPage extends StatefulWidget {
+  const _SemBarbeariaPage();
+
+  @override
+  State<_SemBarbeariaPage> createState() => _SemBarbeariaPageState();
+}
+
+class _SemBarbeariaPageState extends State<_SemBarbeariaPage> {
+  final _nome = TextEditingController();
+  bool _salvando = false;
+
+  @override
+  void dispose() {
+    _nome.dispose();
+    super.dispose();
+  }
+
+  Future<void> _criar() async {
+    final nome = _nome.text.trim();
+    if (nome.isEmpty) return;
+    setState(() => _salvando = true);
+    try {
+      await context.read<AppCubit>().criarMinhaBarbearia(nome);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Não foi possível criar sua barbearia.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final usuario = context.watch<AppCubit>().state.usuario;
+    return Scaffold(
+      appBar: AppBar(title: const SeloArea.barbearia()),
+      body: ConteudoCentral(
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          children: [
+            SeloAmbiente(isProd: Env.isProd, label: Env.label),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'SUA CONTA AINDA NÃO TEM BARBEARIA',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              usuario == null
+                  ? 'Faça login como barbearia para gerenciar sua agenda.'
+                  : 'Você entrou como ${usuario.email}, mas essa conta '
+                      'ainda não está vinculada a uma barbearia. Crie a '
+                      'sua para gerenciar equipe, serviços e agenda — '
+                      'a barbearia de demonstração não é sua.',
+              style: const TextStyle(color: AppColors.cinza),
+            ),
+            if (usuario != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              TextField(
+                controller: _nome,
+                decoration: const InputDecoration(
+                  labelText: 'Nome da sua barbearia',
+                ),
+                onSubmitted: (_) => _criar(),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              FilledButton(
+                onPressed: _salvando ? null : _criar,
+                child: Text(
+                    _salvando ? 'Criando...' : 'Criar minha barbearia'),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

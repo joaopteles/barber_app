@@ -25,6 +25,17 @@ Widget _app(Widget filho) {
   );
 }
 
+/// Gestão exige dono vinculado à barbearia (sem fallback demo):
+/// entra com a conta demo da Dom Corte (barbeariaId b1).
+Widget _appDono(Widget filho) {
+  final cubit = AppCubit(RepositorioSeed(), AuthRepositoryFake());
+  cubit.entrar(AuthRepositoryFake.emailDemo, AuthRepositoryFake.senhaDemo);
+  return BlocProvider.value(
+    value: cubit,
+    child: MaterialApp(theme: navalhaTheme(), home: filho),
+  );
+}
+
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
@@ -96,7 +107,7 @@ void main() {
 
   testWidgets('painel do dono mostra faturamento e abas', (tester) async {
     _telaAlta(tester);
-    await tester.pumpWidget(_app(const GestaoPage()));
+    await tester.pumpWidget(_appDono(const GestaoPage()));
     await tester.pump();
     expect(find.text('PAINEL DO DIA'), findsOneWidget);
     expect(find.text('PAINEL DA BARBEARIA'), findsOneWidget);
@@ -119,7 +130,7 @@ void main() {
   testWidgets('gestão: novo serviço pede nome, preço e duração juntos',
       (tester) async {
     _telaAlta(tester);
-    await tester.pumpWidget(_app(const GestaoPage()));
+    await tester.pumpWidget(_appDono(const GestaoPage()));
     await tester.pump();
     await tester.tap(find.text('Gestão'));
     await tester.pumpAndSettle();
@@ -157,7 +168,7 @@ void main() {
   testWidgets('gestão: excluir serviço pede confirmação com aviso',
       (tester) async {
     _telaAlta(tester);
-    await tester.pumpWidget(_app(const GestaoPage()));
+    await tester.pumpWidget(_appDono(const GestaoPage()));
     await tester.pump();
     await tester.tap(find.text('Gestão'));
     await tester.pumpAndSettle();
@@ -180,7 +191,7 @@ void main() {
   testWidgets('gestão: editar barbeiro oferece foto com preview',
       (tester) async {
     _telaAlta(tester);
-    await tester.pumpWidget(_app(const GestaoPage()));
+    await tester.pumpWidget(_appDono(const GestaoPage()));
     await tester.pump();
     await tester.tap(find.text('Gestão'));
     await tester.pumpAndSettle();
@@ -203,9 +214,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('aba Meu link mostra o link público e copiar', (tester) async {
+  testWidgets('gestão sem vínculo não cai na Dom Corte e pede criar',
+      (tester) async {
     _telaAlta(tester);
     await tester.pumpWidget(_app(const GestaoPage()));
+    await tester.pump();
+    expect(find.textContaining('AINDA NÃO TEM BARBEARIA'), findsOneWidget);
+    expect(find.text('Rafael Souza'), findsNothing);
+    expect(find.byTooltip('Excluir Rafael Souza'), findsNothing);
+  });
+
+  testWidgets('gestão: excluir barbeiro e serviço de verdade',
+      (tester) async {
+    _telaAlta(tester);
+    await tester.pumpWidget(_appDono(const GestaoPage()));
+    await tester.pump();
+    await tester.tap(find.text('Gestão'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Excluir Rafael Souza'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Excluir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rafael Souza'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.byTooltip('Excluir Barba'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byTooltip('Excluir Barba'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Excluir'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Excluir Barba'), findsNothing);
+  });
+
+  testWidgets('aba Meu link mostra o link público e copiar', (tester) async {
+    _telaAlta(tester);
+    await tester.pumpWidget(_appDono(const GestaoPage()));
     await tester.pump();
     await tester.tap(find.text('Meu link'));
     await tester.pump();
