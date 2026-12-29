@@ -51,8 +51,11 @@ class AppCubit extends Cubit<AppState> {
   final Repositorio repo;
   final AuthRepository auth;
 
-  static const _chaveClienteNome = 'navalha_cliente_nome';
-  static const _chaveClienteTelefone = 'navalha_cliente_telefone';
+  static const _chaveClienteNome = 'rente_cliente_nome';
+  static const _chaveClienteTelefone = 'rente_cliente_telefone';
+  // Chaves do nome antigo (Navalha), lidas como fallback na migração.
+  static const _chaveClienteNomeLegado = 'navalha_cliente_nome';
+  static const _chaveClienteTelefoneLegado = 'navalha_cliente_telefone';
 
   Future<void> _restaurar() async {
     final usuario = await auth.sessaoAtual();
@@ -62,8 +65,8 @@ class AppCubit extends Cubit<AppState> {
       barbearias: repo.barbearias(),
       versao: state.versao + 1,
       usuario: usuario,
-      clienteNome: prefs.getString(_chaveClienteNome),
-      clienteTelefone: prefs.getString(_chaveClienteTelefone),
+      clienteNome: prefs.getString(_chaveClienteNome) ?? prefs.getString(_chaveClienteNomeLegado),
+      clienteTelefone: prefs.getString(_chaveClienteTelefone) ?? prefs.getString(_chaveClienteTelefoneLegado),
       aviso: state.aviso,
     ));
   }

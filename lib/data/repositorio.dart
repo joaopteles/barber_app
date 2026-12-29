@@ -139,8 +139,8 @@ class RepositorioSeed implements Repositorio {
     ),
     const Barbearia(
       id: 'b2',
-      nome: 'Studio Navalha de Ouro',
-      slug: 'navalhadeouro',
+      nome: 'Studio Ouro',
+      slug: 'studioouro',
       bairro: 'Satélite',
       cidade: 'Juatuba',
       endereco: 'Av. Satélite, 456 · Satélite, Juatuba',

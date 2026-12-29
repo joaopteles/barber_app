@@ -9,7 +9,7 @@ Dois ambientes: **QA** (teste, dados descartáveis) e **produção** (barbearias
 | **Produção** | https://joaopteles.github.io/barber_app/ | `main` | `navalha-prod-485b0` |
 | **QA** | https://joaopteles.github.io/barber_app/qa/ | `main` (publicado junto) | `navalha-qa` |
 
-Os dois vivem no mesmo GitHub Pages: produção na raiz e QA na subpasta `/qa/` (build com `--base-href "/barber_app/qa/"` e `--dart-define=ENVIRONMENT=qa`). O deploy da `main` monta os dois builds e publica juntos, então o QA da URL reflete o código da `main`. Push na `develop` continua rodando testes e gerando o artifact `navalha-web-qa`, sem deploy, para nunca sobrescrever produção.
+Os dois vivem no mesmo GitHub Pages: produção na raiz e QA na subpasta `/qa/` (build com `--base-href "/barber_app/qa/"` e `--dart-define=ENVIRONMENT=qa`). O deploy da `main` monta os dois builds e publica juntos, então o QA da URL reflete o código da `main`. Push na `develop` continua rodando testes e gerando o artifact `rente-web-qa`, sem deploy, para nunca sobrescrever produção.
 
 > **Estado atual (28/12/2026): Firebase criado e plugado.** Projetos `navalha-qa` (QA) e `navalha-prod-485b0` (produção; `navalha-prod` já estava em uso), plano Spark, Auth e-mail/senha + Google e Firestore `southamerica-east1` ativados nos dois. Configs web ficam em `lib/core/env.dart` por ambiente (apiKey web identifica o projeto, não é segredo; dá para sobrescrever por `--dart-define`). `AuthRepositoryFirebase` e `RepositorioFirestore` são as implementações reais; fake/seed só entram se a inicialização falhar.
 >
@@ -61,12 +61,12 @@ Sem as defines do Firebase, o app usa os repositórios fake com seed em memória
 
 ## Passo a passo: criar os projetos Firebase (quando for a hora)
 
-Fazer **duas vezes**, uma para QA e uma para produção. Sugestão de nomes: `navalha-qa` e `navalha-prod` (o nome final do app pode mudar; o ID do projeto, uma vez criado, não muda).
+Fazer **duas vezes**, uma para QA e uma para produção. Os IDs criados foram `navalha-qa` e `navalha-prod-485b0`, do nome antigo; ID de projeto Firebase não muda depois de criado.
 
-1. Acessar [console.firebase.google.com](https://console.firebase.google.com) e criar o projeto (ex.: `navalha-qa`). Google Analytics é opcional; pode desligar.
+1. Acessar [console.firebase.google.com](https://console.firebase.google.com) e criar o projeto (ex.: `rente-qa`). Google Analytics é opcional; pode desligar.
 2. Em **Authentication → Sign-in method**, ativar os provedores decididos (e-mail/senha no mínimo; Google é o próximo candidato). Decisão ainda não tomada — não ativar provedor "porque sim".
 3. Em **Firestore Database**, criar o banco em **modo produção** (regras fechadas por padrão; as regras de referência estão em [modelo-de-dados.md](modelo-de-dados.md)). Escolher região `southamerica-east1` (São Paulo) para menor latência no Brasil.
-4. Em **Configurações do projeto → Seus apps**, registrar um **app Web** (ícone `</>`), com apelido ex.: `navalha-web-qa`.
+4. Em **Configurações do projeto → Seus apps**, registrar um **app Web** (ícone `</>`), com apelido ex.: `rente-web-qa`.
 5. Copiar o objeto `firebaseConfig` que o console mostra e mapear para as defines da tabela acima:
    - `apiKey` → `FIREBASE_API_KEY`
    - `authDomain` → `FIREBASE_AUTH_DOMAIN`
@@ -85,8 +85,8 @@ Workflow `.github/workflows/deploy.yml` ("CI/CD Rente"), Flutter 3.38.5:
 
 - Push em `main` ou `develop`: `flutter analyze --no-fatal-infos` + `flutter test` (job `testar`); se falhar, nada publica.
 - Push na **`main`**: build de produção (`ENVIRONMENT=prod`, base-href `/barber_app/`) + build de QA (`ENVIRONMENT=qa`, base-href `/barber_app/qa/`), montados num site só (prod na raiz, QA em `qa/`) e publicados no GitHub Pages. URLs na tabela acima.
-- Push na **`develop`**: testes + build QA como artifact `navalha-web-qa`, **sem deploy** — QA da URL só atualiza junto com o deploy da `main`, para um push de teste nunca derrubar produção.
-- APK debug como artifact `navalha-apk-debug`, com o ambiente da branch.
+- Push na **`develop`**: testes + build QA como artifact `rente-web-qa`, **sem deploy** — QA da URL só atualiza junto com o deploy da `main`, para um push de teste nunca derrubar produção.
+- APK debug como artifact `rente-apk-debug`, com o ambiente da branch.
 - As configs web do Firebase de cada ambiente ficam em `lib/core/env.dart` (apiKey web não é segredo) e podem ser sobrescritas por `--dart-define`.
 
 ## Regras práticas

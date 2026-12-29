@@ -12,8 +12,11 @@ import '../domain/auth_repository.dart';
 /// local, só para demonstração. A troca pela implementação Firebase
 /// está documentada em `AuthRepository` e docs/ambientes.md.
 class AuthRepositoryFake implements AuthRepository {
-  static const _chaveContas = 'navalha_fake_contas';
-  static const _chaveSessao = 'navalha_fake_sessao';
+  static const _chaveContas = 'rente_fake_contas';
+  static const _chaveSessao = 'rente_fake_sessao';
+  // Chaves do nome antigo (Navalha), lidas como fallback na migração.
+  static const _chaveContasLegado = 'navalha_fake_contas';
+  static const _chaveSessaoLegado = 'navalha_fake_sessao';
 
   /// Conta demo do dono da Dom Corte (barbearia seed).
   static const emailDemo = 'dono@domcorte.com.br';
@@ -21,7 +24,7 @@ class AuthRepositoryFake implements AuthRepository {
 
   Future<Map<String, dynamic>> _contas() async {
     final prefs = await SharedPreferences.getInstance();
-    final bruto = prefs.getString(_chaveContas);
+    final bruto = prefs.getString(_chaveContas) ?? prefs.getString(_chaveContasLegado);
     if (bruto == null) return {};
     return jsonDecode(bruto) as Map<String, dynamic>;
   }
@@ -34,7 +37,7 @@ class AuthRepositoryFake implements AuthRepository {
   @override
   Future<Usuario?> sessaoAtual() async {
     final prefs = await SharedPreferences.getInstance();
-    final bruto = prefs.getString(_chaveSessao);
+    final bruto = prefs.getString(_chaveSessao) ?? prefs.getString(_chaveSessaoLegado);
     if (bruto == null) return null;
     try {
       return Usuario.fromJson(jsonDecode(bruto) as Map<String, dynamic>);
@@ -115,5 +118,6 @@ class AuthRepositoryFake implements AuthRepository {
   Future<void> sair() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_chaveSessao);
+    await prefs.remove(_chaveSessaoLegado);
   }
 }
