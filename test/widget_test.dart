@@ -68,7 +68,7 @@ void main() {
     expect(find.text('DOM CORTE'), findsOneWidget);
     expect(find.text('ÁREA DO CLIENTE'), findsNothing);
     expect(find.text('QA'), findsOneWidget);
-    expect(find.textContaining('4,9'), findsWidgets);
+    expect(find.text('4,7 (6)'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Corte + Barba'),
       200,

@@ -59,6 +59,8 @@ class BarbeariaPage extends StatelessWidget {
 
     final servicos = repo.servicos(barbearia.id);
     final equipe = repo.barbeiros(barbearia.id);
+    final avaliacoes = repo.avaliacoes(barbearia.id);
+    final resumo = resumoBarbearia(avaliacoes);
     final aberto = barbeariaAberta(equipe);
 
     return Scaffold(
@@ -123,7 +125,8 @@ class BarbeariaPage extends StatelessWidget {
                                       .headlineMedium,
                                 ),
                                 NotaEstrela(
-                                  nota: barbearia.nota,
+                                  nota: resumo.media,
+                                  quantidade: resumo.quantidade,
                                 ),
                               ],
                             ),
@@ -206,7 +209,7 @@ class BarbeariaPage extends StatelessWidget {
                   ]),
                   const SecaoTitulo('Equipe'),
                   SizedBox(
-                    height: 164,
+                    height: 176,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: equipe.length,
@@ -237,7 +240,12 @@ class BarbeariaPage extends StatelessWidget {
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  NotaEstrela(nota: b.nota),
+                                  NotaEstrela(
+                                    nota:
+                                        resumoBarbeiro(avaliacoes, b.id).media,
+                                    quantidade: resumoBarbeiro(avaliacoes, b.id)
+                                        .quantidade,
+                                  ),
                                 ],
                               ),
                             ),
@@ -246,6 +254,31 @@ class BarbeariaPage extends StatelessWidget {
                       },
                     ),
                   ),
+                  if (avaliacoes.isNotEmpty) ...[
+                    const SecaoTitulo('Avaliações'),
+                    for (final a in avaliacoes.take(3))
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.star,
+                            color: AppColors.ambar,
+                          ),
+                          title: Text(
+                            '★ ${a.notaBarbearia} · ${a.clienteNome}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          subtitle: Text(
+                            [
+                              if (a.comentario.isNotEmpty) a.comentario,
+                              'com ${equipe.where((b) => b.id == a.barbeiroId).primeiroOuNulo?.nome ?? 'a equipe'}'
+                                  ' · ★ ${a.notaBarbeiro}',
+                            ].join('\n'),
+                          ),
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: AppSpacing.lg),
                   FilledButton.icon(
                     icon: const Icon(Icons.calendar_month),

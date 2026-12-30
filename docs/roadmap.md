@@ -129,3 +129,8 @@ e por cliente, atendimentos, serviços e recorrência num período.
 ## Fora do roadmap
 
 Estoque, comanda/PDV, fiscal, clube de assinatura do cliente, marketplace e white-label nas lojas — ver [benchmark.md](benchmark.md).
+
+### 18. Avaliação da barbearia e dos profissionais ✅
+Pedido do João em 29/12/2026. Cliente avalia após o atendimento (botão **Avaliar** em Meus agendamentos/confirmação de agendamento passado): nota de 1 a 5 estrelas para a barbearia e para o barbeiro que atendeu, comentário opcional de até 280 caracteres. Uma avaliação por agendamento — depois de avaliar, a tela mostra a nota dada e não deixa duplicar (no Firestore, o id do documento é o `agendamentoId` e as regras só permitem criar, nunca editar/apagar, nem pelo dono). Página pública mostra a média da barbearia com a quantidade, a média de cada barbeiro na equipe e as avaliações recentes; sem avaliações, mostra "Sem avaliações ainda" em vez de nota inventada (as notas fixas do seed saíram; o demo tem avaliações de exemplo). Dono vê na Gestão a média geral, as médias por barbeiro e a lista recebida (nota, comentário, cliente, barbeiro, data).
+
+**Aceite:** avaliar um atendimento passado grava uma única avaliação; médias da página pública e por barbeiro batem com as notas dadas; duplicar é bloqueado no app e nas regras. **Pendente operacional:** publicar o `firestore.rules` atualizado nos consoles QA (`navalha-qa`) e produção (`navalha-prod-485b0`) — até lá, no ambiente real a lista vem vazia e enviar avaliação mostra erro, sem quebrar o resto do app.

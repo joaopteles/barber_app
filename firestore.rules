@@ -8,6 +8,10 @@ rules_version = '2';
 // Modelo: catálogo público (página da barbearia pelo link),
 // agendamento criado pelo cliente sem conta, gestão só do dono
 // autenticado vinculado à barbearia (users/{uid}.barbeariaId).
+// Avaliações (feature 18): leitura pública; cliente sem conta
+// cria a do próprio atendimento já passado, uma por agendamento
+// (id do documento = agendamentoId); ninguém edita nem apaga,
+// nem o dono.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -62,6 +66,35 @@ service cloud.firestore {
         || request.resource.data.diff(resource.data)
              .affectedKeys().hasOnly(['status']);
       allow delete: if donoDe(resource.data.barbeariaId);
+    }
+
+    // Avaliação pós-atendimento: nota da barbearia e do barbeiro
+    // (1 a 5), comentário curto opcional. O documento precisa
+    // apontar para um agendamento real, já terminado e não
+    // cancelado, da mesma barbearia/barbeiro/cliente.
+    match /avaliacoes/{avaliacaoId} {
+      allow read: if true;
+      allow create: if avaliacaoId == request.resource.data.agendamentoId
+        && request.resource.data.notaBarbearia is int
+        && request.resource.data.notaBarbearia >= 1
+        && request.resource.data.notaBarbearia <= 5
+        && request.resource.data.notaBarbeiro is int
+        && request.resource.data.notaBarbeiro >= 1
+        && request.resource.data.notaBarbeiro <= 5
+        && request.resource.data.comentario is string
+        && request.resource.data.comentario.size() <= 280
+        && exists(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+        && get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+             .data.barbeariaId == request.resource.data.barbeariaId
+        && get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+             .data.barbeiroId == request.resource.data.barbeiroId
+        && get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+             .data.clienteNome == request.resource.data.clienteNome
+        && get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+             .data.status != 'cancelado'
+        && get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+             .data.fim < request.time;
+      allow update, delete: if false;
     }
   }
 }

@@ -355,6 +355,7 @@ class _MeuLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repo = context.watch<AppCubit>().repo;
+    final resumo = resumoBarbearia(repo.avaliacoes(barbearia.id));
     final total = repo
         .agendamentos(barbearia.id)
         .where((a) => a.status == StatusAgendamento.confirmado)
@@ -433,8 +434,8 @@ class _MeuLink extends StatelessWidget {
             Expanded(
               child: _CartaoNumero(
                 rotulo: 'Nota',
-                valor: barbearia.nota > 0
-                    ? '★ ${formatarNota(barbearia.nota)}'
+                valor: resumo.temAvaliacoes
+                    ? '★ ${formatarNota(resumo.media)} (${resumo.quantidade})'
                     : '—',
                 icone: Icons.star,
               ),
@@ -516,6 +517,8 @@ class _Gestao extends StatelessWidget {
     final repo = cubit.repo;
     final equipe = repo.barbeiros(barbearia.id);
     final servicos = repo.servicos(barbearia.id);
+    final avaliacoes = repo.avaliacoes(barbearia.id);
+    final resumo = resumoBarbearia(avaliacoes);
 
     return ListView(
       padding: paddingPagina(context),
@@ -544,7 +547,7 @@ class _Gestao extends StatelessWidget {
                 subtitle: Text(
                   '${b.papel == Papel.dono ? 'Dono' : 'Barbeiro'} · '
                   'comissão ${b.comissaoPercentual}%'
-                  '${b.nota > 0 ? ' · ★ ${formatarNota(b.nota)}' : ''}',
+                  '${resumoBarbeiro(avaliacoes, b.id).temAvaliacoes ? ' · ★ ${formatarNota(resumoBarbeiro(avaliacoes, b.id).media)} (${resumoBarbeiro(avaliacoes, b.id).quantidade})' : ' · sem avaliações'}',
                 ),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline, color: AppColors.erro),
@@ -653,6 +656,43 @@ class _Gestao extends StatelessWidget {
             }
           },
         ),
+        const SecaoTitulo('Avaliações'),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.star, color: AppColors.ambar),
+            title: Text(
+              resumo.temAvaliacoes
+                  ? '★ ${formatarNota(resumo.media)} · '
+                      '${resumo.quantidade} avaliação(ões)'
+                  : 'Nenhuma avaliação ainda',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: Text(
+              [
+                for (final b in equipe)
+                  '${b.nome}: '
+                      '${resumoBarbeiro(avaliacoes, b.id).temAvaliacoes ? '★ ${formatarNota(resumoBarbeiro(avaliacoes, b.id).media)} (${resumoBarbeiro(avaliacoes, b.id).quantidade})' : 'sem avaliações'}',
+              ].join('\n'),
+            ),
+          ),
+        ),
+        for (final a in avaliacoes)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.rate_review, color: AppColors.ambar),
+              title: Text(
+                '★ ${a.notaBarbearia} barbearia · ★ ${a.notaBarbeiro} '
+                '${equipe.where((b) => b.id == a.barbeiroId).primeiroOuNulo?.nome ?? 'barbeiro'}',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                [
+                  '${a.clienteNome} · ${formatarDataLonga(a.criadoEm)}',
+                  if (a.comentario.isNotEmpty) a.comentario,
+                ].join('\n'),
+              ),
+            ),
+          ),
         const SecaoTitulo('Cancelamento'),
         Card(
           child: ListTile(
@@ -1175,8 +1215,7 @@ class _ModalAgendamentoManualState extends State<_ModalAgendamentoManual> {
               itemCount: _diasPassados + 1 + _diasFuturos,
               itemBuilder: (context, i) {
                 final deslocamento = i - _diasPassados;
-                final dia =
-                    DateTime.now().add(Duration(days: deslocamento));
+                final dia = DateTime.now().add(Duration(days: deslocamento));
                 final selecionado = dia.year == _dia.year &&
                     dia.month == _dia.month &&
                     dia.day == _dia.day;

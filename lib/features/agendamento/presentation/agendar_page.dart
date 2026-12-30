@@ -67,6 +67,7 @@ class _AgendarPageState extends State<AgendarPage> {
             servicos.primeiroOuNulo;
 
     final agendamentos = repo.agendamentos(widget.barbeariaId);
+    final avaliacoes = repo.avaliacoes(widget.barbeariaId);
     final livres = _servico == null
         ? <DateTime>[]
         : _qualquerUm
@@ -153,7 +154,10 @@ class _AgendarPageState extends State<AgendarPage> {
                   final b = equipe[i - 1];
                   return _CartaoBarbeiro(
                     nome: b.nome,
-                    detalhe: b.nota > 0 ? '★ ${formatarNota(b.nota)}' : '',
+                    detalhe: resumoBarbeiro(avaliacoes, b.id).temAvaliacoes
+                        ? '★ ${formatarNota(resumoBarbeiro(avaliacoes, b.id).media)}'
+                            ' (${resumoBarbeiro(avaliacoes, b.id).quantidade})'
+                        : 'Sem avaliações',
                     fotoUrl: b.fotoUrl,
                     selecionado: !_qualquerUm && _barbeiro?.id == b.id,
                     onTap: () => setState(() {

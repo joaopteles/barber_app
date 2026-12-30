@@ -193,6 +193,19 @@ class ConfirmacaoPage extends StatelessWidget {
                   ),
                 ),
             ],
+            if (podeAvaliar(agendamento) &&
+                repo.avaliacaoDoAgendamento(agendamento.id) == null) ...[
+              const SizedBox(height: AppSpacing.md),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.star_border),
+                label: const Text('Avaliar'),
+                onPressed: () => mostrarModalAvaliacao(
+                  context,
+                  barbearia: barbearia,
+                  agendamento: agendamento,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
               onPressed: () => Navigator.of(context).pushAndRemoveUntil(

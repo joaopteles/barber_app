@@ -132,6 +132,29 @@ Agendamento agendamentoDeMap(String id, Map<String, dynamic> m) => Agendamento(
       manual: m['manual'] as bool? ?? false,
     );
 
+Map<String, dynamic> avaliacaoParaMap(Avaliacao a) => {
+      'barbeariaId': a.barbeariaId,
+      'barbeiroId': a.barbeiroId,
+      'agendamentoId': a.agendamentoId,
+      'clienteNome': a.clienteNome,
+      'notaBarbearia': a.notaBarbearia,
+      'notaBarbeiro': a.notaBarbeiro,
+      'comentario': a.comentario,
+      'criadoEm': Timestamp.fromDate(a.criadoEm),
+    };
+
+Avaliacao avaliacaoDeMap(String id, Map<String, dynamic> m) => Avaliacao(
+      id: id,
+      barbeariaId: m['barbeariaId'] as String? ?? '',
+      barbeiroId: m['barbeiroId'] as String? ?? '',
+      agendamentoId: m['agendamentoId'] as String? ?? id,
+      clienteNome: m['clienteNome'] as String? ?? '',
+      notaBarbearia: (m['notaBarbearia'] as num?)?.toInt() ?? 0,
+      notaBarbeiro: (m['notaBarbeiro'] as num?)?.toInt() ?? 0,
+      comentario: m['comentario'] as String? ?? '',
+      criadoEm: (m['criadoEm'] as Timestamp?)?.toDate() ?? DateTime.now(),
+    );
+
 /// Repositório Firestore com cache em memória sincronizado por
 /// listeners. A interface síncrona das telas lê do cache; escritas
 /// vão para o Firestore (write-through) e o cache atualiza na hora.
@@ -147,6 +170,7 @@ class RepositorioFirestore implements Repositorio {
   final List<Barbeiro> _barbeiros = [];
   final List<Servico> _servicos = [];
   final List<Agendamento> _agendamentos = [];
+  final List<Avaliacao> _avaliacoes = [];
   final List<StreamSubscription<dynamic>> _assinaturas = [];
 
   /// Chamado quando dados remotos mudam (main liga no AppCubit).
@@ -187,6 +211,17 @@ class RepositorioFirestore implements Repositorio {
     _agendamentos
       ..clear()
       ..addAll(resultados[3].docs.map((d) => agendamentoDeMap(d.id, d.data())));
+    // Avaliações: se as regras novas ainda não foram publicadas
+    // nos consoles, a coleção é negada — o app segue sem notas
+    // em vez de cair inteiro para o modo demo.
+    try {
+      final snap = await _db.collection('avaliacoes').get();
+      _avaliacoes
+        ..clear()
+        ..addAll(snap.docs.map((d) => avaliacaoDeMap(d.id, d.data())));
+    } catch (e) {
+      ultimoErro = '$e';
+    }
   }
 
   /// Primeira vez no projeto: grava a barbearia demo (Dom Corte)
@@ -204,6 +239,14 @@ class RepositorioFirestore implements Repositorio {
       }
       for (final s in seed.servicos(b.id)) {
         lote.set(_db.collection('servicos').doc(s.id), servicoParaMap(s));
+      }
+    }
+    for (final b in seed.barbearias()) {
+      for (final a in seed.avaliacoes(b.id)) {
+        lote.set(
+          _db.collection('avaliacoes').doc(a.agendamentoId),
+          avaliacaoParaMap(a),
+        );
       }
     }
     await lote.commit();
@@ -234,6 +277,7 @@ class RepositorioFirestore implements Repositorio {
     ouvir('barbeiros', _barbeiros, barbeiroDeMap);
     ouvir('servicos', _servicos, servicoDeMap);
     ouvir('agendamentos', _agendamentos, agendamentoDeMap);
+    ouvir('avaliacoes', _avaliacoes, avaliacaoDeMap);
   }
 
   void _gravar(String colecao, String id, Map<String, dynamic> dados) {
@@ -293,6 +337,57 @@ class RepositorioFirestore implements Repositorio {
   }
 
   @override
+  List<Avaliacao> avaliacoes(String barbeariaId) =>
+      _avaliacoes.where((a) => a.barbeariaId == barbeariaId).toList()
+        ..sort((a, b) => b.criadoEm.compareTo(a.criadoEm));
+
+  @override
+  Avaliacao? avaliacaoDoAgendamento(String agendamentoId) =>
+      _avaliacoes.where((a) => a.agendamentoId == agendamentoId).primeiroOuNulo;
+
+  @override
+  Future<Avaliacao> criarAvaliacao({
+    required Agendamento agendamento,
+    required int notaBarbearia,
+    required int notaBarbeiro,
+    String comentario = '',
+  }) async {
+    validarAvaliacao(
+      agendamento: agendamento,
+      notaBarbearia: notaBarbearia,
+      notaBarbeiro: notaBarbeiro,
+      existente: avaliacaoDoAgendamento(agendamento.id),
+    );
+    // ID do documento = agendamentoId: as regras só permitem
+    // criar, nunca atualizar, então duplicar é barrado no banco
+    // mesmo se dois aparelhos avaliarem ao mesmo tempo.
+    final avaliacao = Avaliacao(
+      id: agendamento.id,
+      barbeariaId: agendamento.barbeariaId,
+      barbeiroId: agendamento.barbeiroId,
+      agendamentoId: agendamento.id,
+      clienteNome: agendamento.clienteNome,
+      notaBarbearia: notaBarbearia,
+      notaBarbeiro: notaBarbeiro,
+      comentario: comentario.trim(),
+      criadoEm: DateTime.now(),
+    );
+    try {
+      await _db
+          .collection('avaliacoes')
+          .doc(avaliacao.id)
+          .set(avaliacaoParaMap(avaliacao));
+    } catch (e) {
+      ultimoErro = '$e';
+      throw StateError(
+        'Não foi possível enviar a avaliação. Tente de novo.',
+      );
+    }
+    _avaliacoes.add(avaliacao);
+    return avaliacao;
+  }
+
+  @override
   void cancelarAgendamento(String agendamentoId) {
     final i = _agendamentos.indexWhere((a) => a.id == agendamentoId);
     if (i >= 0) {
@@ -343,8 +438,7 @@ class RepositorioFirestore implements Repositorio {
       // cache e propaga para a UI avisar, em vez de sumir e voltar.
       if (removido != null) _barbeiros.add(removido);
       ultimoErro = '$e';
-      throw StateError(
-          'Não foi possível excluir o barbeiro. Só o dono da '
+      throw StateError('Não foi possível excluir o barbeiro. Só o dono da '
           'barbearia dele pode excluir.');
     }
   }
@@ -358,8 +452,7 @@ class RepositorioFirestore implements Repositorio {
     } catch (e) {
       if (removido != null) _servicos.add(removido);
       ultimoErro = '$e';
-      throw StateError(
-          'Não foi possível excluir o serviço. Só o dono da '
+      throw StateError('Não foi possível excluir o serviço. Só o dono da '
           'barbearia dele pode excluir.');
     }
   }

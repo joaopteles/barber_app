@@ -10,6 +10,24 @@ abstract class Repositorio {
   List<Servico> servicos(String barbeariaId);
   List<Agendamento> agendamentos(String barbeariaId);
 
+  /// Avaliações da barbearia, mais recentes primeiro.
+  List<Avaliacao> avaliacoes(String barbeariaId);
+
+  /// Avaliação já dada para o agendamento, se houver.
+  Avaliacao? avaliacaoDoAgendamento(String agendamentoId);
+
+  /// Registra a avaliação do cliente para um atendimento já
+  /// passado. Uma por agendamento: duplicar ou nota fora de 1..5
+  /// lança [StateError]. No Firestore, aguarda a gravação e
+  /// propaga erro (ex.: regras ainda não publicadas) sem deixar
+  /// avaliação fantasma no cache.
+  Future<Avaliacao> criarAvaliacao({
+    required Agendamento agendamento,
+    required int notaBarbearia,
+    required int notaBarbeiro,
+    String comentario = '',
+  });
+
   Agendamento criarAgendamento({
     required String barbeariaId,
     required String barbeiroId,
@@ -67,6 +85,31 @@ String _slugificar(String nome) {
   return s.isEmpty ? 'barbearia' : s;
 }
 
+/// Regras da avaliação, iguais no seed e no Firestore.
+void validarAvaliacao({
+  required Agendamento agendamento,
+  required int notaBarbearia,
+  required int notaBarbeiro,
+  required Avaliacao? existente,
+}) {
+  if (notaBarbearia < 1 ||
+      notaBarbearia > 5 ||
+      notaBarbeiro < 1 ||
+      notaBarbeiro > 5) {
+    throw StateError('Dê uma nota de 1 a 5 para a barbearia e o barbeiro.');
+  }
+  if (agendamento.status == StatusAgendamento.cancelado) {
+    throw StateError('Agendamento cancelado não pode ser avaliado.');
+  }
+  if (!agendamento.fim.isBefore(DateTime.now()) &&
+      agendamento.status != StatusAgendamento.concluido) {
+    throw StateError('Avalie depois do atendimento.');
+  }
+  if (existente != null) {
+    throw StateError('Este atendimento já foi avaliado.');
+  }
+}
+
 class RepositorioSeed implements Repositorio {
   RepositorioSeed() {
     final hoje = DateTime.now();
@@ -107,6 +150,16 @@ class RepositorioSeed implements Repositorio {
         inicio: em(0, 11, 0),
         fim: em(0, 11, 20),
       ),
+      // Atendimento passado do cliente demo, para avaliar.
+      Agendamento(
+        id: 'ag0',
+        barbeariaId: 'b1',
+        barbeiroId: 'bar1',
+        servicoId: 's1',
+        clienteNome: 'Você (demo)',
+        inicio: em(-2, 10, 0),
+        fim: em(-2, 10, 30),
+      ),
       Agendamento(
         id: 'ag4',
         barbeariaId: 'b1',
@@ -130,8 +183,6 @@ class RepositorioSeed implements Repositorio {
       endereco: 'Rua das Palmeiras, 123 · Centro, Juatuba',
       descricao: 'Barbearia clássica com navalha quente, cerveja gelada e '
           'horário garantido. Chegue 5 min antes e relaxe.',
-      nota: 4.9,
-      avaliacoes: 312,
       capaUrl: 'https://images.unsplash.com/photo-1585747860715-2ba37e788b70'
           '?auto=format&fit=crop&w=1400&q=80',
       fotoUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1'
@@ -145,8 +196,6 @@ class RepositorioSeed implements Repositorio {
       cidade: 'Juatuba',
       endereco: 'Av. Satélite, 456 · Satélite, Juatuba',
       descricao: 'Cortes modernos, degradê e barba desenhada.',
-      nota: 4.8,
-      avaliacoes: 187,
       capaUrl: 'https://images.unsplash.com/photo-1621605815971-fbc98d665033'
           '?auto=format&fit=crop&w=1400&q=80',
       fotoUrl: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a'
@@ -160,7 +209,6 @@ class RepositorioSeed implements Repositorio {
       barbeariaId: 'b1',
       nome: 'Dom Ferreira',
       papel: Papel.dono,
-      nota: 5.0,
       especialidade: 'Navalha e clássicos',
       fotoUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d'
           '?auto=format&fit=crop&w=400&q=80',
@@ -170,7 +218,6 @@ class RepositorioSeed implements Repositorio {
       id: 'bar2',
       barbeariaId: 'b1',
       nome: 'Rafael Souza',
-      nota: 4.9,
       especialidade: 'Degradê e freestyle',
       fotoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e'
           '?auto=format&fit=crop&w=400&q=80',
@@ -180,7 +227,6 @@ class RepositorioSeed implements Repositorio {
       id: 'bar3',
       barbeariaId: 'b1',
       nome: 'Thiago Lima',
-      nota: 4.8,
       especialidade: 'Barba e pigmentação',
       fotoUrl: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e'
           '?auto=format&fit=crop&w=400&q=80',
@@ -191,7 +237,6 @@ class RepositorioSeed implements Repositorio {
       barbeariaId: 'b2',
       nome: 'Marina Alves',
       papel: Papel.dono,
-      nota: 4.9,
       especialidade: 'Cortes modernos',
       fotoUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330'
           '?auto=format&fit=crop&w=400&q=80',
@@ -240,6 +285,47 @@ class RepositorioSeed implements Repositorio {
     ),
   ];
 
+  // Avaliações de demonstração: médias exibidas saem daqui,
+  // nada de nota inventada solta no cadastro.
+  final List<Avaliacao> _avaliacoes = () {
+    final hoje = DateTime.now();
+    DateTime em(int dias) =>
+        DateTime(hoje.year, hoje.month, hoje.day + dias, 12);
+    Avaliacao av(
+      String id,
+      String barbeariaId,
+      String barbeiroId,
+      String cliente,
+      int notaBarbearia,
+      int notaBarbeiro,
+      String comentario,
+      int diasAtras,
+    ) =>
+        Avaliacao(
+          id: id,
+          barbeariaId: barbeariaId,
+          barbeiroId: barbeiroId,
+          agendamentoId: 'demo-$id',
+          clienteNome: cliente,
+          notaBarbearia: notaBarbearia,
+          notaBarbeiro: notaBarbeiro,
+          comentario: comentario,
+          criadoEm: em(-diasAtras),
+        );
+    return [
+      av('av1', 'b1', 'bar1', 'Carlos M.', 5, 5,
+          'Navalha quente impecável, horário certinho.', 3),
+      av('av2', 'b1', 'bar1', 'André P.', 5, 5, '', 6),
+      av('av3', 'b1', 'bar2', 'Pedro H.', 4, 5,
+          'Degradê perfeito, só atrasou um pouco.', 4),
+      av('av4', 'b1', 'bar2', 'Lucas R.', 5, 4, 'Ambiente top.', 9),
+      av('av5', 'b1', 'bar3', 'Felipe S.', 5, 5, 'Melhor barba da região.', 5),
+      av('av6', 'b1', 'bar3', 'Rafael T.', 4, 4, '', 12),
+      av('av7', 'b2', 'bar4', 'Bruno A.', 5, 5, 'Corte moderno, recomendo.', 2),
+      av('av8', 'b2', 'bar4', 'Diego M.', 4, 5, '', 7),
+    ];
+  }();
+
   final List<Agendamento> _agendamentos = [];
   int _seq = 100;
 
@@ -287,6 +373,43 @@ class RepositorioSeed implements Repositorio {
     );
     _agendamentos.add(ag);
     return ag;
+  }
+
+  @override
+  List<Avaliacao> avaliacoes(String barbeariaId) =>
+      _avaliacoes.where((a) => a.barbeariaId == barbeariaId).toList()
+        ..sort((a, b) => b.criadoEm.compareTo(a.criadoEm));
+
+  @override
+  Avaliacao? avaliacaoDoAgendamento(String agendamentoId) =>
+      _avaliacoes.where((a) => a.agendamentoId == agendamentoId).primeiroOuNulo;
+
+  @override
+  Future<Avaliacao> criarAvaliacao({
+    required Agendamento agendamento,
+    required int notaBarbearia,
+    required int notaBarbeiro,
+    String comentario = '',
+  }) async {
+    validarAvaliacao(
+      agendamento: agendamento,
+      notaBarbearia: notaBarbearia,
+      notaBarbeiro: notaBarbeiro,
+      existente: avaliacaoDoAgendamento(agendamento.id),
+    );
+    final avaliacao = Avaliacao(
+      id: agendamento.id,
+      barbeariaId: agendamento.barbeariaId,
+      barbeiroId: agendamento.barbeiroId,
+      agendamentoId: agendamento.id,
+      clienteNome: agendamento.clienteNome,
+      notaBarbearia: notaBarbearia,
+      notaBarbeiro: notaBarbeiro,
+      comentario: comentario.trim(),
+      criadoEm: DateTime.now(),
+    );
+    _avaliacoes.add(avaliacao);
+    return avaliacao;
   }
 
   @override

@@ -56,6 +56,10 @@ class Barbearia {
   final String slug;
   final String endereco;
   final String descricao;
+
+  /// Legado: nota/contagem gravadas no documento. A exibição usa
+  /// as médias calculadas das avaliações reais (feature 18);
+  /// estes campos não são mais fonte de nota.
   final double nota;
   final int avaliacoes;
   final String? fotoUrl;
@@ -115,6 +119,8 @@ class Barbeiro {
   final Papel papel;
   final int comissaoPercentual;
   final String? fotoUrl;
+
+  /// Legado, ver [Barbearia.nota]: média exibida vem das avaliações.
   final double nota;
   final String especialidade;
 
@@ -224,3 +230,66 @@ bool barbeariaAberta(List<Barbeiro> equipe, {DateTime? agora}) {
   return equipe.any((b) => (b.jornada[a.weekday] ?? const [])
       .any((i) => minutos >= i.$1 && minutos < i.$2));
 }
+
+/// Avaliação do cliente após o atendimento (feature 18): nota da
+/// barbearia e do barbeiro que atendeu, 1 a 5 estrelas, comentário
+/// opcional. Uma por agendamento (id do documento = agendamentoId
+/// no Firestore, o que as regras usam para barrar duplicata).
+class Avaliacao {
+  const Avaliacao({
+    required this.id,
+    required this.barbeariaId,
+    required this.barbeiroId,
+    required this.agendamentoId,
+    required this.clienteNome,
+    required this.notaBarbearia,
+    required this.notaBarbeiro,
+    required this.criadoEm,
+    this.comentario = '',
+  });
+
+  final String id;
+  final String barbeariaId;
+  final String barbeiroId;
+  final String agendamentoId;
+  final String clienteNome;
+
+  /// 1 a 5.
+  final int notaBarbearia;
+
+  /// 1 a 5.
+  final int notaBarbeiro;
+  final String comentario;
+  final DateTime criadoEm;
+}
+
+/// Média e quantidade de um conjunto de notas. Sem notas,
+/// [quantidade] é 0 e a UI não mostra nota inventada.
+class ResumoAvaliacoes {
+  const ResumoAvaliacoes({required this.media, required this.quantidade});
+
+  final double media;
+  final int quantidade;
+
+  bool get temAvaliacoes => quantidade > 0;
+}
+
+ResumoAvaliacoes _resumo(Iterable<int> notas) {
+  final lista = notas.toList();
+  if (lista.isEmpty) return const ResumoAvaliacoes(media: 0, quantidade: 0);
+  return ResumoAvaliacoes(
+    media: lista.fold<int>(0, (soma, n) => soma + n) / lista.length,
+    quantidade: lista.length,
+  );
+}
+
+/// Média da barbearia a partir das avaliações dela.
+ResumoAvaliacoes resumoBarbearia(List<Avaliacao> avaliacoes) =>
+    _resumo(avaliacoes.map((a) => a.notaBarbearia));
+
+/// Média de um barbeiro a partir das avaliações da barbearia.
+ResumoAvaliacoes resumoBarbeiro(
+        List<Avaliacao> avaliacoes, String barbeiroId) =>
+    _resumo(avaliacoes
+        .where((a) => a.barbeiroId == barbeiroId)
+        .map((a) => a.notaBarbeiro));

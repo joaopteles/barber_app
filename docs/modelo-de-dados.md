@@ -131,11 +131,25 @@ Assinatura da barbearia com o Rente. Uma ativa por barbearia; histórico fica.
 
 Regra de bloqueio: `status` fora de `teste`/`ativa` ⇒ barbearia bloqueada para novos agendamentos e gestão, **sem apagar dado nenhum**. Regularizou, volta tudo como estava (ver [monetizacao.md](monetizacao.md)).
 
+### `avaliacoes/{agendamentoId}`
+
+Avaliação pós-atendimento (feature 18, implementada). O id do documento é o `agendamentoId`: uma avaliação por agendamento, garantido também pelas regras (só `create`, sem `update`/`delete` — nem o dono edita/apaga avaliação de cliente). Leitura pública para as médias da página da barbearia; criação pelo cliente sem conta, validada contra o agendamento real (mesma barbearia/barbeiro/cliente, já terminado, não cancelado). Médias são calculadas no app a partir das avaliações; os campos legados `nota`/`avaliacoes` em `barbearias` e `nota` em `barbeiros` não são mais fonte de exibição.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `barbeariaId` | string | |
+| `barbeiroId` | string | Quem atendeu |
+| `agendamentoId` | string | Igual ao id do documento |
+| `clienteNome` | string | Cópia do agendamento |
+| `notaBarbearia` | int | 1 a 5 |
+| `notaBarbeiro` | int | 1 a 5 |
+| `comentario` | string | Opcional, até 280 caracteres |
+| `criadoEm` | Timestamp | |
+
 ### Futuras (não criar agora)
 
 - `listaEspera` — cliente esperando vaga quando o dia está cheio.
 - Tokens de push por usuário (para lembrete FCM 1 dia + 2h antes).
-- `avaliacoes` — só se fizer sentido depois.
 
 ## Regras do Firestore (referência)
 

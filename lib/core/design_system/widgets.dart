@@ -213,23 +213,78 @@ class SeloAberto extends StatelessWidget {
   }
 }
 
-/// Nota com estrela dourada.
+/// Nota média com estrela dourada e quantidade de avaliações.
+/// Sem avaliações, mostra texto discreto em vez de nota inventada.
 class NotaEstrela extends StatelessWidget {
-  const NotaEstrela({super.key, required this.nota});
+  const NotaEstrela({super.key, required this.nota, this.quantidade = 0});
   final double nota;
+  final int quantidade;
 
   @override
   Widget build(BuildContext context) {
-    if (nota <= 0) return const SizedBox.shrink();
+    if (quantidade <= 0 || nota <= 0) {
+      return const Text(
+        'Sem avaliações ainda',
+        style: TextStyle(color: AppColors.cinza, fontSize: 11),
+      );
+    }
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.star, color: AppColors.ambar, size: 18),
+          const SizedBox(width: 4),
+          Text(
+            '${formatarNota(nota)} ($quantidade)',
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cinco estrelas: tocáveis para avaliar ([onNota]) ou só
+/// exibição da nota dada.
+class EstrelasAvaliacao extends StatelessWidget {
+  const EstrelasAvaliacao({
+    super.key,
+    required this.nota,
+    this.onNota,
+    this.tamanho = 36,
+    this.rotulo = '',
+  });
+
+  final int nota;
+  final ValueChanged<int>? onNota;
+  final double tamanho;
+
+  /// Prefixo das chaves/tooltips (ex.: 'barbearia', 'barbeiro').
+  final String rotulo;
+
+  @override
+  Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.star, color: AppColors.ambar, size: 18),
-        const SizedBox(width: 4),
-        Text(
-          formatarNota(nota),
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
+        for (var i = 1; i <= 5; i++)
+          IconButton(
+            key: ValueKey('estrela-$rotulo-$i'),
+            tooltip: '$i de 5',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: BoxConstraints(
+              minWidth: tamanho + 8,
+              minHeight: tamanho + 8,
+            ),
+            icon: Icon(
+              i <= nota ? Icons.star : Icons.star_border,
+              color: AppColors.ambar,
+              size: tamanho,
+            ),
+            onPressed: onNota == null ? null : () => onNota!(i),
+          ),
       ],
     );
   }
