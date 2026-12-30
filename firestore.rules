@@ -19,6 +19,11 @@ rules_version = '2';
 //   (barbearias/{id}.donoUid == uid) ou já vinculada antes.
 // - Avaliações: leitura pública; uma por agendamento (id do
 //   documento = agendamentoId); ninguém edita nem apaga.
+// - Lembretes (feature 13): token FCM só do próprio usuário
+//   (tokensPush/{uid}); fila lembretesPendentes validada contra
+//   o agendamento real, leitura só do destinatário/dono, e
+//   cancelamento só mudando o status. Quem envia no futuro é
+//   uma Cloud Function (Admin SDK, fora destas regras).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -214,6 +219,88 @@ service cloud.firestore {
           get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
             .data.get('clienteUid', null) == uid()));
       allow update, delete: if false;
+    }
+
+    // Token FCM do aparelho (feature 13): um documento por
+    // usuário, só ele lê/escreve o seu. A função de envio futura
+    // lê com Admin SDK.
+    match /tokensPush/{userId} {
+      allow read, delete: if logado() && uid() == userId;
+      allow create, update: if logado() && uid() == userId &&
+        request.resource.data.uid == userId &&
+        request.resource.data.token is string &&
+        request.resource.data.token.size() > 10 &&
+        request.resource.data.token.size() <= 512 &&
+        request.resource.data.papel in ['cliente', 'dono', 'barbeiro'];
+    }
+
+    // Fila de lembretes pendentes (feature 13): 1 dia e 2 horas
+    // antes, cliente e dono. Criação validada contra o
+    // agendamento real (mesma escrita ou logo depois): horário
+    // de envio, destinatário e id determinístico conferem, então
+    // ninguém inventa lembrete para outra pessoa. Sem backend
+    // hoje, quem dispara é o lembrete local do aparelho; a fila
+    // espera a Cloud Function de envio (Blaze).
+    match /lembretesPendentes/{lembreteId} {
+      function agendamentoDoLembrete() {
+        return get(/databases/$(database)/documents/agendamentos/$(
+          resource.data.agendamentoId)).data;
+      }
+
+      allow read: if donoDe(resource.data.barbeariaId) ||
+        (logado() && resource.data.get('destinatarioUid', null) == uid());
+
+      allow create: if
+        lembreteId == request.resource.data.agendamentoId + '_' +
+          request.resource.data.papelDestinatario + '_' +
+          request.resource.data.tipo &&
+        request.resource.data.papelDestinatario in ['cliente', 'dono'] &&
+        request.resource.data.tipo in ['1d', '2h'] &&
+        request.resource.data.status == 'pendente' &&
+        request.resource.data.titulo is string &&
+        request.resource.data.titulo.size() <= 140 &&
+        request.resource.data.corpo is string &&
+        request.resource.data.corpo.size() <= 200 &&
+        getAfter(/databases/$(database)/documents/agendamentos/$(
+          request.resource.data.agendamentoId)).data.status == 'confirmado' &&
+        request.resource.data.barbeariaId ==
+          getAfter(/databases/$(database)/documents/agendamentos/$(
+            request.resource.data.agendamentoId)).data.barbeariaId &&
+        request.resource.data.barbeiroId ==
+          getAfter(/databases/$(database)/documents/agendamentos/$(
+            request.resource.data.agendamentoId)).data.barbeiroId &&
+        request.resource.data.inicioAgendamento ==
+          getAfter(/databases/$(database)/documents/agendamentos/$(
+            request.resource.data.agendamentoId)).data.inicio &&
+        request.resource.data.enviarEm ==
+          getAfter(/databases/$(database)/documents/agendamentos/$(
+            request.resource.data.agendamentoId)).data.inicio -
+            (request.resource.data.tipo == '1d'
+              ? duration.value(24, 'h')
+              : duration.value(2, 'h')) &&
+        (request.resource.data.papelDestinatario == 'cliente'
+          ? request.resource.data.get('destinatarioUid', null) ==
+              getAfter(/databases/$(database)/documents/agendamentos/$(
+                request.resource.data.agendamentoId))
+                .data.get('clienteUid', null)
+          : request.resource.data.get('destinatarioUid', null) ==
+              get(/databases/$(database)/documents/barbearias/$(
+                request.resource.data.barbeariaId))
+                .data.get('donoUid', null));
+
+      // Cancelar/remarcar: só o status muda, para cancelado, por
+      // quem pode cancelar o agendamento (dono, cliente logado
+      // ou sem conta pelo id guardado no aparelho).
+      allow update: if
+        request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['status']) &&
+        request.resource.data.status == 'cancelado' &&
+        resource.data.status == 'pendente' &&
+        (donoDe(resource.data.barbeariaId) ||
+         (logado() &&
+          agendamentoDoLembrete().get('clienteUid', null) == uid()) ||
+         agendamentoDoLembrete().get('clienteUid', null) == null);
+      allow delete: if donoDe(resource.data.barbeariaId);
     }
   }
 }

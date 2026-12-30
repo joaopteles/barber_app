@@ -1,4 +1,5 @@
 import '../features/auth/domain/auth_repository.dart';
+import '../features/lembretes/domain/lembretes.dart';
 import 'models.dart';
 
 /// Contrato da camada de dados. Hoje: [RepositorioSeed] em memória.
@@ -43,6 +44,21 @@ abstract class Repositorio {
 
   void cancelarAgendamento(String agendamentoId);
 
+  /// Lembretes pendentes conhecidos (feature 13): criados ao
+  /// agendar (cliente + dono, 1 dia e 2 horas antes) e marcados
+  /// cancelados ao cancelar/remarcar. No Firestore é o cache da
+  /// sessão; a fila completa mora na coleção `lembretesPendentes`
+  /// para a função de envio futura.
+  List<LembretePendente> lembretesPendentes({String? agendamentoId});
+
+  /// Salva o token FCM do usuário logado (`tokensPush/{uid}`),
+  /// para o envio servidor futuro. Sem conta não há token: o
+  /// lembrete de quem agenda sem conta é só o local do aparelho.
+  Future<void> salvarTokenPush(TokenPush token);
+
+  /// Token FCM salvo do usuário, se esta sessão já registrou um.
+  TokenPush? tokenPushDoUsuario(String uid);
+
   /// Agendamentos vinculados à conta do cliente (feature 19),
   /// de qualquer barbearia, em ordem de horário.
   List<Agendamento> agendamentosDoCliente(String clienteUid) {
@@ -86,6 +102,28 @@ abstract class Repositorio {
     required String nomeDono,
     String? donoUid,
   });
+}
+
+/// Lembretes de um agendamento com os nomes resolvidos pelo
+/// repositório (barbearia, serviço, barbeiro e dono).
+List<LembretePendente> montarLembretes(Repositorio repo, Agendamento ag) {
+  final barbearia =
+      repo.barbearias().where((b) => b.id == ag.barbeariaId).primeiroOuNulo;
+  final servico = repo
+      .servicos(ag.barbeariaId)
+      .where((s) => s.id == ag.servicoId)
+      .primeiroOuNulo;
+  final barbeiro = repo
+      .barbeiros(ag.barbeariaId)
+      .where((b) => b.id == ag.barbeiroId)
+      .primeiroOuNulo;
+  return lembretesDoAgendamento(
+    agendamento: ag,
+    nomeBarbearia: barbearia?.nome ?? 'Barbearia',
+    nomeServico: servico?.nome ?? 'Serviço',
+    nomeBarbeiro: barbeiro?.nome ?? '',
+    donoUid: barbearia?.donoUid,
+  );
 }
 
 Map<int, List<(int, int)>> jornadaPadrao() {
@@ -363,6 +401,8 @@ class RepositorioSeed extends Repositorio {
   }();
 
   final List<Agendamento> _agendamentos = [];
+  final List<LembretePendente> _lembretes = [];
+  final Map<String, TokenPush> _tokensPush = {};
   int _seq = 100;
 
   @override
@@ -410,6 +450,7 @@ class RepositorioSeed extends Repositorio {
       manual: manual,
     );
     _agendamentos.add(ag);
+    _lembretes.addAll(montarLembretes(this, ag));
     return ag;
   }
 
@@ -457,7 +498,31 @@ class RepositorioSeed extends Repositorio {
       _agendamentos[i] =
           _agendamentos[i].copyWith(status: StatusAgendamento.cancelado);
     }
+    for (var j = 0; j < _lembretes.length; j++) {
+      if (_lembretes[j].agendamentoId == agendamentoId &&
+          _lembretes[j].status == StatusLembrete.pendente) {
+        _lembretes[j] =
+            _lembretes[j].copyWith(status: StatusLembrete.cancelado);
+      }
+    }
   }
+
+  @override
+  List<LembretePendente> lembretesPendentes(
+          {String? agendamentoId}) =>
+      _lembretes
+          .where(
+              (l) => agendamentoId == null || l.agendamentoId == agendamentoId)
+          .toList()
+        ..sort((a, b) => a.enviarEm.compareTo(b.enviarEm));
+
+  @override
+  Future<void> salvarTokenPush(TokenPush token) async {
+    _tokensPush[token.uid] = token;
+  }
+
+  @override
+  TokenPush? tokenPushDoUsuario(String uid) => _tokensPush[uid];
 
   @override
   Future<int> vincularAgendamentosLocais({

@@ -8,6 +8,9 @@ import '../../../core/design_system/widgets.dart';
 import '../../../core/env.dart';
 import '../../../data/models.dart';
 import '../../auth/presentation/login_page.dart';
+import '../../lembretes/data/notificacoes_locais.dart';
+import '../../lembretes/domain/lembretes.dart';
+import '../../lembretes/presentation/cartao_lembretes.dart';
 import '../domain/agenda.dart';
 import 'agendar_page.dart';
 import 'meus_agendamentos_page.dart';
@@ -125,6 +128,11 @@ class ConfirmacaoPage extends StatelessWidget {
               ),
             ),
             if (!cancelado) ...[
+              CartaoLembretes(
+                agendamentos: [agendamento],
+                papel: PapelDestinatario.cliente,
+              ),
+              const SizedBox(height: AppSpacing.sm),
               OutlinedButton.icon(
                 icon: const Icon(Icons.calendar_month),
                 label: const Text('Adicionar ao calendário'),
@@ -149,6 +157,7 @@ class ConfirmacaoPage extends StatelessWidget {
                       )
                           ? () {
                               repo.cancelarAgendamento(agendamento.id);
+                              cancelarNotificacoesLocais(agendamento.id);
                               cubit.recarregar();
                               Navigator.of(context).pushReplacement(
                                 MaterialPageRoute(
@@ -173,6 +182,7 @@ class ConfirmacaoPage extends StatelessWidget {
                       )
                           ? () {
                               repo.cancelarAgendamento(agendamento.id);
+                              cancelarNotificacoesLocais(agendamento.id);
                               cubit.recarregar();
                             }
                           : null,

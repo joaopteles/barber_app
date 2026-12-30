@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../features/auth/domain/auth_repository.dart';
+import '../features/lembretes/domain/lembretes.dart';
 import 'models.dart';
 import 'repositorio.dart';
 
@@ -191,6 +192,63 @@ Avaliacao avaliacaoDeMap(String id, Map<String, dynamic> m) => Avaliacao(
       criadoEm: (m['criadoEm'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
 
+/// Lembrete pendente (feature 13): fila para a função de envio
+/// futura varrer e mandar via FCM. Id determinístico
+/// `<agendamentoId>_<papel>_<tipo>`.
+Map<String, dynamic> lembreteParaMap(LembretePendente l) => {
+      'agendamentoId': l.agendamentoId,
+      'barbeariaId': l.barbeariaId,
+      'barbeiroId': l.barbeiroId,
+      'papelDestinatario': l.papelDestinatario.name,
+      'destinatarioUid': l.destinatarioUid,
+      'tipo': l.tipo.codigo,
+      'enviarEm': Timestamp.fromDate(l.enviarEm),
+      'inicioAgendamento': Timestamp.fromDate(l.inicioAgendamento),
+      'titulo': l.titulo,
+      'corpo': l.corpo,
+      'status': l.status.name,
+    };
+
+LembretePendente lembreteDeMap(String id, Map<String, dynamic> m) =>
+    LembretePendente(
+      id: id,
+      agendamentoId: m['agendamentoId'] as String? ?? '',
+      barbeariaId: m['barbeariaId'] as String? ?? '',
+      barbeiroId: m['barbeiroId'] as String? ?? '',
+      papelDestinatario: PapelDestinatario.values.firstWhere(
+        (p) => p.name == m['papelDestinatario'],
+        orElse: () => PapelDestinatario.cliente,
+      ),
+      destinatarioUid: m['destinatarioUid'] as String?,
+      tipo: TipoLembrete.deCodigo(m['tipo'] as String?),
+      enviarEm: (m['enviarEm'] as Timestamp).toDate(),
+      inicioAgendamento: (m['inicioAgendamento'] as Timestamp).toDate(),
+      titulo: m['titulo'] as String? ?? '',
+      corpo: m['corpo'] as String? ?? '',
+      status: StatusLembrete.values.firstWhere(
+        (s) => s.name == m['status'],
+        orElse: () => StatusLembrete.pendente,
+      ),
+    );
+
+/// Token FCM do usuário (`tokensPush/{uid}`, feature 13).
+Map<String, dynamic> tokenPushParaMap(TokenPush t) => {
+      'uid': t.uid,
+      'token': t.token,
+      'papel': t.papel,
+      'barbeariaId': t.barbeariaId,
+      'atualizadoEm': Timestamp.fromDate(t.atualizadoEm),
+    };
+
+TokenPush tokenPushDeMap(String id, Map<String, dynamic> m) => TokenPush(
+      uid: m['uid'] as String? ?? id,
+      token: m['token'] as String? ?? '',
+      papel: m['papel'] as String? ?? Papel.cliente.name,
+      barbeariaId: m['barbeariaId'] as String?,
+      atualizadoEm:
+          (m['atualizadoEm'] as Timestamp?)?.toDate() ?? DateTime.now(),
+    );
+
 /// Repositório Firestore com cache em memória sincronizado por
 /// listeners. A interface síncrona das telas lê do cache; escritas
 /// vão para o Firestore (write-through) e o cache atualiza na hora.
@@ -217,6 +275,11 @@ class RepositorioFirestore extends Repositorio {
   /// Ocupações públicas (agendamentos "cegos", sem cliente).
   final Map<String, Agendamento> _ocupacoes = {};
   final List<Avaliacao> _avaliacoes = [];
+
+  /// Lembretes criados/cancelados nesta sessão (a fila completa
+  /// mora no Firestore; o app não precisa listar a dos outros).
+  final Map<String, LembretePendente> _lembretes = {};
+  final Map<String, TokenPush> _tokensPush = {};
   final List<StreamSubscription<dynamic>> _assinaturas = [];
   final List<StreamSubscription<dynamic>> _assinaturasPrivadas = [];
   StreamSubscription<dynamic>? _assinaturaOcupacoes;
@@ -600,18 +663,77 @@ class RepositorioFirestore extends Repositorio {
     );
     _agendamentos[ag.id] = ag;
     _ocupacoes[ag.id] = ocupacaoDeMap(ag.id, ocupacaoParaMap(ag));
-    // Agendamento + ocupação pública na mesma escrita. Nas regras
-    // antigas a ocupação é negada e o lote inteiro falha: nesse
-    // caso grava só o agendamento, como antes da feature.
+    // Agendamento + ocupação pública + fila de lembretes na
+    // mesma escrita (as regras conferem ocupação e lembretes
+    // contra o agendamento com getAfter). Nas regras antigas a
+    // ocupação/lembretes são negados e o lote inteiro falha:
+    // nesse caso grava só o agendamento, como antes da feature,
+    // e tenta a fila em seguida (o lembrete local do aparelho
+    // continua valendo de qualquer forma).
+    final lembretes = montarLembretes(this, ag);
+    for (final l in lembretes) {
+      _lembretes[l.id] = l;
+    }
     final lote = _db.batch()
       ..set(_db.collection('agendamentos').doc(ag.id), agendamentoParaMap(ag))
       ..set(_db.collection('ocupacoes').doc(ag.id), ocupacaoParaMap(ag));
+    for (final l in lembretes) {
+      lote.set(
+        _db.collection('lembretesPendentes').doc(l.id),
+        lembreteParaMap(l),
+      );
+    }
     lote.commit().catchError((Object e) {
       ultimoErro = '$e';
-      _gravar('agendamentos', ag.id, agendamentoParaMap(ag));
+      _db
+          .collection('agendamentos')
+          .doc(ag.id)
+          .set(agendamentoParaMap(ag))
+          .then((_) => _criarLembretes(lembretes))
+          .catchError((Object e) {
+        ultimoErro = '$e';
+      });
     });
     return ag;
   }
+
+  void _criarLembretes(List<LembretePendente> lembretes) {
+    if (lembretes.isEmpty) return;
+    final lote = _db.batch();
+    for (final l in lembretes) {
+      lote.set(
+        _db.collection('lembretesPendentes').doc(l.id),
+        lembreteParaMap(l),
+      );
+    }
+    lote.commit().catchError((Object e) {
+      ultimoErro = '$e';
+    });
+  }
+
+  @override
+  List<LembretePendente> lembretesPendentes({String? agendamentoId}) =>
+      _lembretes.values
+          .where(
+              (l) => agendamentoId == null || l.agendamentoId == agendamentoId)
+          .toList()
+        ..sort((a, b) => a.enviarEm.compareTo(b.enviarEm));
+
+  @override
+  Future<void> salvarTokenPush(TokenPush token) async {
+    _tokensPush[token.uid] = token;
+    try {
+      await _db
+          .collection('tokensPush')
+          .doc(token.uid)
+          .set(tokenPushParaMap(token));
+    } catch (e) {
+      ultimoErro = '$e';
+    }
+  }
+
+  @override
+  TokenPush? tokenPushDoUsuario(String uid) => _tokensPush[uid];
 
   @override
   List<Avaliacao> avaliacoes(String barbeariaId) =>
@@ -688,6 +810,31 @@ class RepositorioFirestore extends Repositorio {
         ultimoErro = '$e';
       });
     });
+    _cancelarLembretes(agendamentoId);
+  }
+
+  /// Marca os lembretes do agendamento como cancelados na fila
+  /// (ids determinísticos, sem precisar consultar). Documento
+  /// que não existe (agendamento antigo ou regras não
+  /// publicadas na criação) falha em silêncio, um a um.
+  void _cancelarLembretes(String agendamentoId) {
+    for (final papel in PapelDestinatario.values) {
+      for (final tipo in TipoLembrete.values) {
+        final id = LembretePendente.idDe(agendamentoId, papel, tipo);
+        final atual = _lembretes[id];
+        if (atual != null && atual.status == StatusLembrete.pendente) {
+          _lembretes[id] = atual.copyWith(status: StatusLembrete.cancelado);
+        }
+        _db
+            .collection('lembretesPendentes')
+            .doc(id)
+            .update({'status': StatusLembrete.cancelado.name}).catchError(
+          (Object e) {
+            ultimoErro = '$e';
+          },
+        );
+      }
+    }
   }
 
   @override

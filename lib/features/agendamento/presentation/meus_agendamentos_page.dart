@@ -8,6 +8,9 @@ import '../../../core/env.dart';
 import '../../../data/models.dart';
 import '../../auth/domain/auth_repository.dart';
 import '../../auth/presentation/login_page.dart';
+import '../../lembretes/data/notificacoes_locais.dart';
+import '../../lembretes/domain/lembretes.dart';
+import '../../lembretes/presentation/cartao_lembretes.dart';
 import '../domain/agenda.dart';
 import 'agendar_page.dart';
 
@@ -93,6 +96,13 @@ class MeusAgendamentosPage extends StatelessWidget {
                 barbearia: proximo.$1,
                 agendamento: proximo.$2,
                 agora: agora,
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (futuros.isNotEmpty) ...[
+              CartaoLembretes(
+                agendamentos: [for (final i in futuros) i.$2],
+                papel: PapelDestinatario.cliente,
               ),
               const SizedBox(height: AppSpacing.md),
             ],
@@ -281,6 +291,7 @@ void _acaoFuturo(
     return;
   }
   cubit.repo.cancelarAgendamento(agendamento.id);
+  cancelarNotificacoesLocais(agendamento.id);
   cubit.recarregar();
   if (acao == 'remarcar') {
     Navigator.of(context).push(

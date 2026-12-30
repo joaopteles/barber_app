@@ -16,6 +16,9 @@ import '../../agendamento/domain/agenda.dart';
 import '../../agendamento/presentation/meus_agendamentos_page.dart';
 import '../../auth/domain/auth_repository.dart';
 import '../../barbearias/presentation/barbearia_page.dart';
+import '../../lembretes/data/notificacoes_locais.dart';
+import '../../lembretes/domain/lembretes.dart';
+import '../../lembretes/presentation/cartao_lembretes.dart';
 
 /// Área do dono: painel do dia, link da barbearia e gestão.
 class GestaoPage extends StatefulWidget {
@@ -114,6 +117,7 @@ class _PainelDia extends StatelessWidget {
     );
     if (ok == true) {
       cubit.repo.cancelarAgendamento(agendamento.id);
+      cancelarNotificacoesLocais(agendamento.id);
       cubit.recarregar();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -145,6 +149,14 @@ class _PainelDia extends StatelessWidget {
       return soma + (s?.preco ?? 0);
     });
     final proximo = doDia.where((a) => a.inicio.isAfter(agora)).primeiroOuNulo;
+    // Lembretes do dono cobrem a agenda futura inteira, não só hoje.
+    final futuros = repo
+        .agendamentos(barbearia.id)
+        .where((a) =>
+            a.status == StatusAgendamento.confirmado &&
+            a.clienteNome.isNotEmpty &&
+            a.inicio.isAfter(agora))
+        .toList();
 
     return ListView(
       padding: paddingPagina(context),
@@ -154,6 +166,13 @@ class _PainelDia extends StatelessWidget {
           style: const TextStyle(color: AppColors.cinza),
         ),
         const SizedBox(height: AppSpacing.md),
+        if (futuros.isNotEmpty) ...[
+          CartaoLembretes(
+            agendamentos: futuros,
+            papel: PapelDestinatario.dono,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         Row(
           children: [
             Expanded(

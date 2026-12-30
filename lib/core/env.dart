@@ -30,6 +30,20 @@ class Env {
 
   static bool get hasFirebaseConfig => true;
 
+  /// Chave VAPID (Web Push) do Cloud Messaging, por ambiente.
+  /// Vazia = token FCM não é registrado (o lembrete local do
+  /// aparelho continua funcionando). Para preencher: console
+  /// Firebase → Configurações do projeto → Cloud Messaging →
+  /// Certificados push da Web → Gerar par de chaves, nos dois
+  /// projetos (navalha-qa e navalha-prod-485b0), e colar a chave
+  /// pública aqui ou passar --dart-define=FCM_VAPID_KEY=...
+  static const String _vapidQa = '';
+  static const String _vapidProd = '';
+  static const String _vapidDefine = String.fromEnvironment('FCM_VAPID_KEY');
+
+  static String get fcmVapidKey =>
+      _vapidDefine.isNotEmpty ? _vapidDefine : (isProd ? _vapidProd : _vapidQa);
+
   static FirebaseOptions get firebaseOptions {
     if (isProd) {
       return FirebaseOptions(

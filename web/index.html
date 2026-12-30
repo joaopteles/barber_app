@@ -42,6 +42,140 @@
       return escolha && escolha.outcome === 'accepted';
     };
   </script>
+  <script>
+    // Lembretes (feature 13). Sem backend, quem dispara é o
+    // aparelho: Notification API + timers, com os agendamentos
+    // guardados no localStorage para reagendar ao reabrir o app.
+    // Se o navegador estiver fechado na hora do lembrete, ele
+    // pode não disparar; ao reabrir antes do atendimento, o
+    // lembrete atrasado aparece na hora.
+    var RENTE_LEMBRETES_KEY = 'rente_lembretes_locais';
+    var renteTimers = {};
+
+    function renteLerLembretes() {
+      try {
+        return JSON.parse(localStorage.getItem(RENTE_LEMBRETES_KEY) || '{}');
+      } catch (e) { return {}; }
+    }
+    function renteSalvarLembretes(mapa) {
+      try { localStorage.setItem(RENTE_LEMBRETES_KEY, JSON.stringify(mapa)); }
+      catch (e) {}
+    }
+    function renteMostrarNotificacao(titulo, corpo) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      var opcoes = { body: corpo, icon: 'icons/Icon-192.png', badge: 'icons/Icon-192.png' };
+      if ('serviceWorker' in navigator) {
+        var pronto = navigator.serviceWorker.ready;
+        var limite = new Promise(function (resolve) {
+          setTimeout(function () { resolve(null); }, 1000);
+        });
+        Promise.race([pronto, limite]).then(function (reg) {
+          if (reg && reg.showNotification) return reg.showNotification(titulo, opcoes);
+          new Notification(titulo, opcoes);
+        }).catch(function () {
+          try { new Notification(titulo, opcoes); } catch (e) {}
+        });
+      } else {
+        try { new Notification(titulo, opcoes); } catch (e) {}
+      }
+    }
+    function renteArmarLembrete(id, item) {
+      if (renteTimers[id]) clearTimeout(renteTimers[id]);
+      var agora = Date.now();
+      if (item.expira && agora >= item.expira) {
+        var mapa = renteLerLembretes(); delete mapa[id]; renteSalvarLembretes(mapa);
+        return;
+      }
+      var espera = item.quando - agora;
+      if (espera <= 0) {
+        // Momento já passou mas o atendimento ainda não: mostra
+        // agora (ex.: app reaberto depois da hora do lembrete).
+        renteMostrarNotificacao(item.titulo, item.corpo);
+        var m2 = renteLerLembretes(); delete m2[id]; renteSalvarLembretes(m2);
+        return;
+      }
+      // setTimeout estoura acima de ~24,8 dias: arma em pedaços.
+      renteTimers[id] = setTimeout(function () {
+        renteArmarLembrete(id, item);
+      }, Math.min(espera, 2147483647));
+    }
+
+    window.renteNotifPermissao = function () {
+      if (!('Notification' in window)) return 'unsupported';
+      return Notification.permission;
+    };
+    window.renteNotifPedir = async function () {
+      if (!('Notification' in window)) return 'unsupported';
+      try { return await Notification.requestPermission(); }
+      catch (e) { return Notification.permission; }
+    };
+    window.renteNotifAgendar = function (id, quandoMs, expiraMs, titulo, corpo) {
+      var mapa = renteLerLembretes();
+      mapa[id] = { quando: quandoMs, expira: expiraMs, titulo: titulo, corpo: corpo };
+      renteSalvarLembretes(mapa);
+      renteArmarLembrete(id, mapa[id]);
+    };
+    window.renteNotifCancelar = function (prefixo) {
+      var mapa = renteLerLembretes();
+      Object.keys(mapa).forEach(function (id) {
+        if (id.indexOf(prefixo) === 0) {
+          if (renteTimers[id]) clearTimeout(renteTimers[id]);
+          delete mapa[id];
+        }
+      });
+      renteSalvarLembretes(mapa);
+    };
+    // Reagenda o que ficou guardado de visitas anteriores.
+    (function () {
+      var mapa = renteLerLembretes();
+      Object.keys(mapa).forEach(function (id) { renteArmarLembrete(id, mapa[id]); });
+    })();
+
+    // Token FCM (push de verdade, para o envio servidor futuro).
+    // O plugin Dart registra o service worker na raiz do domínio,
+    // o que não funciona no GitHub Pages (app em subpasta): aqui o
+    // SW é registrado com escopo próprio dentro da pasta do app
+    // (QA e produção têm o seu), sem brigar com o SW do Flutter.
+    window.rentePushToken = async function (configJson, vapidKey) {
+      try {
+        if (!vapidKey || !('serviceWorker' in navigator)) return null;
+        var config = JSON.parse(configJson);
+        var appMod = await import(
+          'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
+        var msgMod = await import(
+          'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js');
+        var app;
+        try { app = appMod.initializeApp(config, 'rente-push'); }
+        catch (e) { app = appMod.getApp('rente-push'); }
+        var messaging = msgMod.getMessaging(app);
+        var params = new URLSearchParams({
+          apiKey: config.apiKey,
+          authDomain: config.authDomain,
+          projectId: config.projectId,
+          storageBucket: config.storageBucket,
+          messagingSenderId: config.messagingSenderId,
+          appId: config.appId
+        });
+        var registro = await navigator.serviceWorker.register(
+          'firebase-messaging-sw.js?' + params.toString(),
+          { scope: 'firebase-cloud-messaging-push-scope/' });
+        msgMod.onMessage(messaging, function (payload) {
+          var n = payload.notification || {};
+          var d = payload.data || {};
+          renteMostrarNotificacao(
+            n.title || d.titulo || 'Rente', n.body || d.corpo || '');
+        });
+        var token = await msgMod.getToken(messaging, {
+          vapidKey: vapidKey,
+          serviceWorkerRegistration: registro
+        });
+        return token || null;
+      } catch (e) {
+        console.warn('Rente: token push não registrado.', e);
+        return null;
+      }
+    };
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

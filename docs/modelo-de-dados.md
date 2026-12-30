@@ -160,10 +160,37 @@ Avaliação pós-atendimento (feature 18, implementada). O id do documento é o 
 | `comentario` | string | Opcional, até 280 caracteres |
 | `criadoEm` | Timestamp | |
 
+### `lembretesPendentes/{agendamentoId}_{papel}_{tipo}`
+
+Fila de lembretes (feature 13, implementada). Criada na mesma escrita do agendamento (cliente + dono, 1 dia e 2 horas antes, só momentos futuros) e marcada `cancelado` ao cancelar/remarcar. As regras validam cada documento contra o agendamento real (`getAfter`): horário de envio, destinatário e id determinístico conferem. Hoje quem dispara é a notificação local do aparelho (sem backend no Spark; navegador fechado na hora pode perder o lembrete, reagendado ao reabrir o app). A fila existe para a Cloud Function futura (Blaze) varrer `status == 'pendente' && enviarEm <= agora`, buscar o token em `tokensPush/{destinatarioUid}` e enviar via FCM marcando `enviado`.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `agendamentoId` | string | |
+| `barbeariaId` / `barbeiroId` | string | |
+| `papelDestinatario` | string | `cliente` ou `dono` |
+| `destinatarioUid` | string? | Conta que recebe; nulo sem conta conhecida (cliente sem conta, barbearia demo sem dono) — servidor não tem para quem enviar, só o lembrete local cobre |
+| `tipo` | string | `1d` ou `2h` |
+| `enviarEm` | Timestamp | `inicio - 24h` ou `inicio - 2h`, conferido nas regras |
+| `inicioAgendamento` | Timestamp | Cópia do início |
+| `titulo` / `corpo` | string | Texto pronto da notificação, gravado na criação |
+| `status` | string | `pendente`, `cancelado` ou `enviado` (este último, só a função futura) |
+
+### `tokensPush/{uid}`
+
+Token FCM do aparelho de um usuário logado (feature 13, implementada). Um documento por usuário, o token mais recente vence; só o próprio usuário lê/escreve (regras). Registrado ao ativar os lembretes com conta logada **e** chave VAPID configurada (`Env.fcmVapidKey`; gerar em console Firebase → Configurações do projeto → Cloud Messaging → Certificados push da Web, nos dois projetos). O service worker é `web/firebase-messaging-sw.js`, registrado com escopo próprio dentro da pasta do app (GitHub Pages é subpasta; o registro padrão do FCM na raiz do domínio não funciona aqui).
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `uid` | string | Igual ao id do documento |
+| `token` | string | Token FCM deste aparelho |
+| `papel` | string | `cliente`, `dono` ou `barbeiro` |
+| `barbeariaId` | string? | Barbearia do dono/barbeiro; nulo para cliente |
+| `atualizadoEm` | Timestamp | |
+
 ### Futuras (não criar agora)
 
 - `listaEspera` — cliente esperando vaga quando o dia está cheio.
-- Tokens de push por usuário (para lembrete FCM 1 dia + 2h antes).
 
 ## Regras do Firestore (referência)
 

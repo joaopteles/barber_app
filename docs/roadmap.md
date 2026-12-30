@@ -85,10 +85,14 @@ Tela do dono: agendamentos do dia, faturamento previsto, comissão % por barbeir
 
 ## Futuro 💤
 
-### 13. Lembrete push (FCM)
+### 13. Lembrete push (FCM) ✅ (com limitação sem backend)
 Push 1 dia e 2 horas antes do horário, para cliente e barbeiro.
 
-**Aceite:** lembrete chega nos dois momentos; cancelar o agendamento cancela os lembretes.
+**Entregue em 30/12/2026:** cartão curto **Lembretes → Ativar** na confirmação do agendamento, em Meus agendamentos e no painel do dono (só quando há atendimento futuro). Ativar pede a permissão do navegador e agenda notificações locais no aparelho (1 dia e 2 horas antes, canceladas ao cancelar/remarcar; guardadas no navegador e reagendadas ao reabrir o app — se o momento já passou e o atendimento ainda não, o lembrete aparece ao abrir). Com conta logada e chave VAPID configurada, registra o token FCM em `tokensPush/{uid}` (service worker `web/firebase-messaging-sw.js` em escopo próprio dentro da pasta do app, para funcionar no GitHub Pages e não brigar com o SW do Flutter; mensagem em segundo plano e em primeiro plano já mostram notificação). Ao agendar, a fila `lembretesPendentes` é criada na mesma escrita (cliente + dono, id determinístico, validada nas regras contra o agendamento) e marcada `cancelado` ao cancelar/remarcar.
+
+**Limitação honesta:** sem backend (Spark, sem Cloud Functions), quem dispara é o aparelho. Se o navegador estiver fechado na hora do lembrete, ele pode não disparar. Envio garantido com app fechado exige Blaze + Cloud Function agendada varrendo `lembretesPendentes` (`status == 'pendente' && enviarEm <= agora`), buscando o token em `tokensPush/{destinatarioUid}` e enviando via FCM — a fila e os tokens já nascem prontos para isso, e o aceite completo ("lembrete chega nos dois momentos") só fecha nessa etapa.
+
+**Pendências operacionais:** (1) publicar o `firestore.rules` atualizado nos consoles QA (`navalha-qa`) e produção (`navalha-prod-485b0`) — até lá a fila é negada em silêncio e só o lembrete local vale; (2) gerar a chave VAPID nos dois projetos (console Firebase → Configurações do projeto → Cloud Messaging → Certificados push da Web → Gerar par de chaves) e preencher `Env._vapidQa`/`_vapidProd` em `lib/core/env.dart` ou passar `--dart-define=FCM_VAPID_KEY=...` — sem ela, nenhum token é registrado. No iPhone, notificação web exige o PWA instalado na tela de início (iOS 16.4+).
 
 ### 14. Lista de espera
 Dia cheio: cliente entra na fila; vagou horário, é avisado.
