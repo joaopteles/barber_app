@@ -6,7 +6,6 @@ import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
 import '../../../core/env.dart';
 import '../../../data/models.dart';
-import '../../auth/presentation/login_page.dart';
 import '../../gestao/presentation/gestao_page.dart';
 import '../../agendamento/presentation/agendar_page.dart';
 
@@ -62,6 +61,9 @@ class BarbeariaPage extends StatelessWidget {
     final avaliacoes = repo.avaliacoes(barbearia.id);
     final resumo = resumoBarbearia(avaliacoes);
     final aberto = barbeariaAberta(equipe);
+    // Atalho de gestão só para o dono desta barbearia: visitante e
+    // dono de outra não veem o botão na página pública.
+    final ehDono = cubit.state.usuario?.barbeariaId == barbearia.id;
 
     return Scaffold(
       body: ConteudoCentral(
@@ -292,20 +294,20 @@ class BarbeariaPage extends StatelessWidget {
                             )
                         : null,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextButton.icon(
-                    icon: const Icon(Icons.storefront),
-                    label: const Text(
-                      'Painel da barbearia',
-                    ),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => cubit.state.logado
-                            ? const GestaoPage()
-                            : const LoginPage(),
+                  if (ehDono) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    TextButton.icon(
+                      icon: const Icon(Icons.storefront),
+                      label: const Text(
+                        'Painel da barbearia',
+                      ),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const GestaoPage(),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: AppSpacing.xl),
                 ],
               ),
