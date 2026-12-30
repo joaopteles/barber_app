@@ -51,6 +51,34 @@ class MeusAgendamentosPage extends StatelessWidget {
     }
     itens.sort((x, y) => x.$2.inicio.compareTo(y.$2.inicio));
 
+    // Leitura rápida: próximo em destaque, futuros agrupados por
+    // data, anteriores apagados e cancelados fora do caminho.
+    final agora = DateTime.now();
+    bool ehFuturo(Agendamento a) =>
+        a.status == StatusAgendamento.confirmado && !a.fim.isBefore(agora);
+    final futuros = itens.where((i) => ehFuturo(i.$2)).toList();
+    final anteriores = itens
+        .where((i) =>
+            i.$2.status != StatusAgendamento.cancelado && !ehFuturo(i.$2))
+        .toList()
+      ..sort((x, y) => y.$2.inicio.compareTo(x.$2.inicio));
+    final cancelados = itens
+        .where((i) => i.$2.status == StatusAgendamento.cancelado)
+        .toList()
+      ..sort((x, y) => y.$2.inicio.compareTo(x.$2.inicio));
+    final proximo = futuros.primeiroOuNulo;
+
+    // Futuros além do próximo, agrupados: Hoje, Amanhã, Esta
+    // semana e depois pela data.
+    final grupos = <String, List<(Barbearia, Agendamento)>>{};
+    for (final item in futuros.skip(1)) {
+      grupos
+          .putIfAbsent(_cabecalhoGrupo(item.$2.inicio, agora), () => [])
+          .add(item);
+    }
+
+    final mostrarConta = usuario == null || usuario.ehCliente;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Meus agendamentos'),
@@ -60,8 +88,18 @@ class MeusAgendamentosPage extends StatelessWidget {
         child: ListView(
           padding: paddingPagina(context),
           children: [
-            _CartaoConta(usuario: usuario),
-            const SizedBox(height: AppSpacing.md),
+            if (proximo != null) ...[
+              _CartaoProximo(
+                barbearia: proximo.$1,
+                agendamento: proximo.$2,
+                agora: agora,
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (mostrarConta) ...[
+              _CartaoConta(usuario: usuario),
+              const SizedBox(height: AppSpacing.md),
+            ],
             if (itens.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(AppSpacing.lg),
@@ -81,12 +119,43 @@ class MeusAgendamentosPage extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                    SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Quando você agendar, aparece aqui.',
+                      style: TextStyle(color: AppColors.cinza),
+                    ),
                   ],
                 ),
-              )
-            else
-              for (final (barbearia, ag) in itens)
-                _CartaoAgendamento(barbearia: barbearia, agendamento: ag),
+              ),
+            for (final grupo in grupos.entries) ...[
+              _TituloSecao(grupo.key),
+              for (final (barbearia, ag) in grupo.value)
+                _CartaoAgendamento(
+                  barbearia: barbearia,
+                  agendamento: ag,
+                  mostrarData: grupo.key == 'Esta semana',
+                ),
+            ],
+            if (anteriores.isNotEmpty) ...[
+              const _TituloSecao('Anteriores'),
+              for (final (barbearia, ag) in anteriores)
+                _CartaoAgendamento(
+                  barbearia: barbearia,
+                  agendamento: ag,
+                  mostrarData: true,
+                  apagado: true,
+                ),
+            ],
+            if (cancelados.isNotEmpty) ...[
+              const _TituloSecao('Cancelados'),
+              for (final (barbearia, ag) in cancelados)
+                _CartaoAgendamento(
+                  barbearia: barbearia,
+                  agendamento: ag,
+                  mostrarData: true,
+                  apagado: true,
+                ),
+            ],
           ],
         ),
       ),
@@ -142,17 +211,174 @@ bool podeAvaliar(Agendamento ag) =>
     (ag.status == StatusAgendamento.confirmado &&
         ag.fim.isBefore(DateTime.now()));
 
-class _CartaoAgendamento extends StatelessWidget {
-  const _CartaoAgendamento(
-      {required this.barbearia, required this.agendamento});
+DateTime _dia(DateTime d) => DateTime(d.year, d.month, d.day);
+
+int _diasAte(DateTime d, DateTime agora) =>
+    _dia(d).difference(_dia(agora)).inDays;
+
+String _capitalizar(String s) =>
+    s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+
+/// "Hoje", "Amanhã" ou a data por extenso ("sábado, 3 de jan").
+String _rotuloRelativo(DateTime d, DateTime agora) {
+  final dias = _diasAte(d, agora);
+  if (dias == 0) return 'Hoje';
+  if (dias == 1) return 'Amanhã';
+  return _capitalizar(formatarDataLonga(d));
+}
+
+String _cabecalhoGrupo(DateTime d, DateTime agora) {
+  final dias = _diasAte(d, agora);
+  if (dias <= 0) return 'Hoje';
+  if (dias == 1) return 'Amanhã';
+  if (dias <= 7) return 'Esta semana';
+  return _capitalizar(formatarDataLonga(d));
+}
+
+class _TituloSecao extends StatelessWidget {
+  const _TituloSecao(this.texto);
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AppSpacing.md,
+        bottom: AppSpacing.sm,
+      ),
+      child: Text(
+        texto,
+        style: const TextStyle(
+          color: AppColors.cinza,
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.1,
+        ),
+      ),
+    );
+  }
+}
+
+/// Remarcar/cancelar um agendamento futuro, respeitando a
+/// antecedência configurada pela barbearia.
+void _acaoFuturo(
+  BuildContext context, {
+  required Barbearia barbearia,
+  required Agendamento agendamento,
+  required String acao,
+}) {
+  final cubit = context.read<AppCubit>();
+  if (!podeCancelar(agendamento: agendamento, barbearia: barbearia)) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Cancelamento até '
+          '${barbearia.antecedenciaCancelamentoHoras}h antes.',
+        ),
+      ),
+    );
+    return;
+  }
+  cubit.repo.cancelarAgendamento(agendamento.id);
+  cubit.recarregar();
+  if (acao == 'remarcar') {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AgendarPage(
+          barbeariaId: barbearia.id,
+          servicoInicialId: agendamento.servicoId,
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuFuturo extends StatelessWidget {
+  const _MenuFuturo({required this.barbearia, required this.agendamento});
 
   final Barbearia barbearia;
   final Agendamento agendamento;
 
   @override
   Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'Remarcar ou cancelar',
+      onSelected: (acao) => _acaoFuturo(
+        context,
+        barbearia: barbearia,
+        agendamento: agendamento,
+        acao: acao,
+      ),
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'remarcar', child: Text('Remarcar')),
+        PopupMenuItem(value: 'cancelar', child: Text('Cancelar')),
+      ],
+    );
+  }
+}
+
+/// Rodapé de avaliação: nota já dada ou botão Avaliar.
+class _RodapeAvaliacao extends StatelessWidget {
+  const _RodapeAvaliacao({
+    required this.barbearia,
+    required this.agendamento,
+    required this.nomeBarbeiro,
+  });
+
+  final Barbearia barbearia;
+  final Agendamento agendamento;
+  final String? nomeBarbeiro;
+
+  @override
+  Widget build(BuildContext context) {
     final cubit = context.watch<AppCubit>();
-    final repo = cubit.repo;
+    final avaliacao = cubit.repo.avaliacaoDoAgendamento(agendamento.id);
+    if (avaliacao != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.sm),
+        child: Text(
+          'Sua avaliação: ★ ${avaliacao.notaBarbearia} barbearia'
+          ' · ★ ${avaliacao.notaBarbeiro} ${nomeBarbeiro ?? 'barbeiro'}',
+          style: const TextStyle(
+            color: AppColors.ambar,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+    if (!podeAvaliar(agendamento)) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: OutlinedButton.icon(
+        icon: const Icon(Icons.star_border),
+        label: const Text('Avaliar'),
+        onPressed: () => mostrarModalAvaliacao(
+          context,
+          barbearia: barbearia,
+          agendamento: agendamento,
+        ),
+      ),
+    );
+  }
+}
+
+/// O próximo agendamento, em destaque no topo: selo, data
+/// relativa, horário grande e ações visíveis.
+class _CartaoProximo extends StatelessWidget {
+  const _CartaoProximo({
+    required this.barbearia,
+    required this.agendamento,
+    required this.agora,
+  });
+
+  final Barbearia barbearia;
+  final Agendamento agendamento;
+  final DateTime agora;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = context.watch<AppCubit>().repo;
     final ag = agendamento;
     final servico = repo
         .servicos(barbearia.id)
@@ -162,112 +388,239 @@ class _CartaoAgendamento extends StatelessWidget {
         .barbeiros(barbearia.id)
         .where((b) => b.id == ag.barbeiroId)
         .primeiroOuNulo;
-    final avaliacao = repo.avaliacaoDoAgendamento(ag.id);
-    final futuro = ag.status == StatusAgendamento.confirmado &&
-        !ag.fim.isBefore(DateTime.now());
+    final relativo = _rotuloRelativo(ag.inicio, agora);
+    final dataLonga = _capitalizar(formatarDataLonga(ag.inicio));
 
     return Card(
+      key: const ValueKey('proximo-agendamento'),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: const BorderSide(color: AppColors.dourado, width: 1.6),
+      ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ListTile(
-              leading: AvatarRente(
-                nome: barbearia.nome,
-                fotoUrl: barbearia.fotoUrl,
-              ),
-              title: Text(
-                '${servico?.nome ?? 'Serviço'} · ${barbearia.nome}',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                '${formatarDataLonga(ag.inicio)} às ${formatarHora(ag.inicio)}'
-                '${barbeiro == null ? '' : ' · com ${barbeiro.nome}'}'
-                '${ag.status == StatusAgendamento.cancelado ? ' · cancelado' : ''}',
-              ),
-              trailing: futuro
-                  ? PopupMenuButton<String>(
-                      onSelected: (acao) {
-                        if (!podeCancelar(
-                          agendamento: ag,
-                          barbearia: barbearia,
-                        )) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Cancelamento até '
-                                '${barbearia.antecedenciaCancelamentoHoras}h antes.',
-                              ),
-                            ),
-                          );
-                          return;
-                        }
-                        repo.cancelarAgendamento(ag.id);
-                        cubit.recarregar();
-                        if (acao == 'remarcar') {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => AgendarPage(
-                                barbeariaId: barbearia.id,
-                                servicoInicialId: ag.servicoId,
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: 'remarcar',
-                          child: Text('Remarcar'),
-                        ),
-                        PopupMenuItem(
-                          value: 'cancelar',
-                          child: Text('Cancelar'),
-                        ),
-                      ],
-                    )
-                  : null,
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.dourado,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: const Text(
+                    'PRÓXIMO',
+                    style: TextStyle(
+                      color: AppColors.grafite,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    relativo == dataLonga
+                        ? dataLonga
+                        : '$relativo · $dataLonga',
+                    style: const TextStyle(
+                      color: AppColors.ambar,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            if (avaliacao != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.sm,
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  formatarHora(ag.inicio),
+                  style: Theme.of(context).textTheme.displayMedium,
                 ),
-                child: Text(
-                  'Sua avaliação: ★ ${avaliacao.notaBarbearia} barbearia'
-                  ' · ★ ${avaliacao.notaBarbeiro} ${barbeiro?.nome ?? 'barbeiro'}',
-                  style: const TextStyle(
-                    color: AppColors.ambar,
-                    fontWeight: FontWeight.w700,
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        servico?.nome ?? 'Serviço',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        '${barbearia.nome}'
+                        '${barbeiro == null ? '' : ' · com ${barbeiro.nome}'}',
+                        style: const TextStyle(color: AppColors.cinza),
+                      ),
+                    ],
                   ),
                 ),
-              )
-            else if (podeAvaliar(ag))
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.sm,
+                AvatarRente(
+                  nome: barbearia.nome,
+                  fotoUrl: barbearia.fotoUrl,
                 ),
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.star_border),
-                  label: const Text('Avaliar'),
-                  onPressed: () => mostrarModalAvaliacao(
-                    context,
-                    barbearia: barbearia,
-                    agendamento: ag,
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _acaoFuturo(
+                      context,
+                      barbearia: barbearia,
+                      agendamento: ag,
+                      acao: 'remarcar',
+                    ),
+                    child: const Text('Remarcar'),
                   ),
                 ),
-              ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => _acaoFuturo(
+                      context,
+                      barbearia: barbearia,
+                      agendamento: ag,
+                      acao: 'cancelar',
+                    ),
+                    child: const Text(
+                      'Cancelar',
+                      style: TextStyle(color: AppColors.erro),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
+  }
+}
+
+/// Item escaneável da lista: horário à esquerda, serviço e
+/// barbearia/barbeiro ao lado. Anteriores e cancelados vêm
+/// apagados; cancelado é riscado e rotulado.
+class _CartaoAgendamento extends StatelessWidget {
+  const _CartaoAgendamento({
+    required this.barbearia,
+    required this.agendamento,
+    this.mostrarData = false,
+    this.apagado = false,
+  });
+
+  final Barbearia barbearia;
+  final Agendamento agendamento;
+  final bool mostrarData;
+  final bool apagado;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = context.watch<AppCubit>().repo;
+    final ag = agendamento;
+    final servico = repo
+        .servicos(barbearia.id)
+        .where((s) => s.id == ag.servicoId)
+        .primeiroOuNulo;
+    final barbeiro = repo
+        .barbeiros(barbearia.id)
+        .where((b) => b.id == ag.barbeiroId)
+        .primeiroOuNulo;
+    final futuro = ag.status == StatusAgendamento.confirmado &&
+        !ag.fim.isBefore(DateTime.now());
+    final cancelado = ag.status == StatusAgendamento.cancelado;
+
+    final cartao = Card(
+      key: ValueKey('agendamento-${ag.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 76,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        formatarHora(ag.inicio),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: apagado ? AppColors.cinza : AppColors.dourado,
+                        ),
+                      ),
+                      if (mostrarData)
+                        Text(
+                          formatarData(ag.inicio),
+                          style: const TextStyle(
+                            color: AppColors.cinza,
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        servico?.nome ?? 'Serviço',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          decoration:
+                              cancelado ? TextDecoration.lineThrough : null,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        '${barbearia.nome}'
+                        '${barbeiro == null ? '' : ' · com ${barbeiro.nome}'}'
+                        '${ag.status == StatusAgendamento.falta ? ' · faltou' : ''}',
+                        style: const TextStyle(color: AppColors.cinza),
+                      ),
+                      if (cancelado)
+                        const Padding(
+                          padding: EdgeInsets.only(top: AppSpacing.xs),
+                          child: Text(
+                            'Cancelado',
+                            style: TextStyle(
+                              color: AppColors.erro,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (futuro) _MenuFuturo(barbearia: barbearia, agendamento: ag),
+              ],
+            ),
+            _RodapeAvaliacao(
+              barbearia: barbearia,
+              agendamento: ag,
+              nomeBarbeiro: barbeiro?.nome,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return apagado ? Opacity(opacity: 0.65, child: cartao) : cartao;
   }
 }
 
