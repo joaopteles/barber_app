@@ -1,17 +1,24 @@
 rules_version = '2';
 
-// Regras do Rente (MVP). Publicar nos DOIS projetos:
+// Regras do Rente. Publicar nos DOIS projetos:
 // console Firebase → Firestore Database → Regras → colar e publicar
-// (navalha-qa e navalha-prod-485b0). Sem isso, o Firestore em modo
-// produção nega tudo e o app cai para dados de demonstração.
+// (navalha-qa e navalha-prod-485b0).
 //
-// Modelo: catálogo público (página da barbearia pelo link),
-// agendamento criado pelo cliente sem conta, gestão só do dono
-// autenticado vinculado à barbearia (users/{uid}.barbeariaId).
-// Avaliações (feature 18): leitura pública; cliente sem conta
-// cria a do próprio atendimento já passado, uma por agendamento
-// (id do documento = agendamentoId); ninguém edita nem apaga,
-// nem o dono.
+// Modelo:
+// - Catálogo público: barbearias, barbeiros, serviços e avaliações
+//   (página da barbearia pelo link).
+// - Agendamentos são privados (feature 19): lista só do cliente
+//   logado dono do agendamento (clienteUid == uid) ou do dono da
+//   barbearia. Horários livres vêm de `ocupacoes`, espelho público
+//   sem nome/telefone/uid, validado contra o agendamento.
+// - Cliente agenda sem conta (clienteUid nulo) como sempre; esse
+//   agendamento só é lido um a um pelo id guardado no aparelho
+//   (ids novos são aleatórios), nunca listado por terceiros.
+// - Gestão só do dono vinculado (users/{uid}.barbeariaId), e o
+//   vínculo só pode apontar para barbearia criada por ele
+//   (barbearias/{id}.donoUid == uid) ou já vinculada antes.
+// - Avaliações: leitura pública; uma por agendamento (id do
+//   documento = agendamentoId); ninguém edita nem apaga.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -19,81 +26,193 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function meuPerfil() {
+      return get(/databases/$(database)/documents/users/$(uid())).data;
+    }
+
     function minhaBarbeariaId() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid))
-        .data.barbeariaId;
+      return logado() &&
+        exists(/databases/$(database)/documents/users/$(uid()))
+        ? meuPerfil().get('barbeariaId', null)
+        : null;
     }
 
     function donoDe(barbeariaId) {
-      return logado() && minhaBarbeariaId() == barbeariaId;
+      return logado() &&
+        minhaBarbeariaId() != null &&
+        minhaBarbeariaId() == barbeariaId;
     }
 
-    // Perfil do dono/barbeiro: só o próprio usuário.
-    match /users/{uid} {
-      allow read, write: if logado() && request.auth.uid == uid;
+    // Criou a barbearia (cadastro do dono em andamento, perfil
+    // ainda sem vínculo).
+    function criadorDe(barbeariaId) {
+      return logado() &&
+        exists(/databases/$(database)/documents/barbearias/$(barbeariaId)) &&
+        get(/databases/$(database)/documents/barbearias/$(barbeariaId))
+          .data.get('donoUid', null) == uid();
     }
 
-    // Página pública da barbearia: leitura livre (link divulgado),
-    // escrita do dono vinculado ou de usuário logado criando a sua.
+    function donoOuCriador(barbeariaId) {
+      return donoDe(barbeariaId) || criadorDe(barbeariaId);
+    }
+
+    // Perfil: só o próprio usuário. O vínculo com uma barbearia
+    // só pode ser criado para barbearia dele (donoUid == uid);
+    // vínculo já existente pode ser mantido.
+    match /users/{userId} {
+      allow read: if logado() && uid() == userId;
+      allow create: if logado() && uid() == userId &&
+        (request.resource.data.get('barbeariaId', null) == null ||
+         criadorDe(request.resource.data.barbeariaId));
+      allow update: if logado() && uid() == userId &&
+        (request.resource.data.get('barbeariaId', null) ==
+           resource.data.get('barbeariaId', null) ||
+         request.resource.data.get('barbeariaId', null) == null ||
+         criadorDe(request.resource.data.barbeariaId));
+      allow delete: if false;
+    }
+
+    // Página pública da barbearia: leitura livre (link divulgado).
+    // Criar é do dono logado (donoUid dele); editar/excluir, do
+    // dono vinculado.
     match /barbearias/{barbeariaId} {
       allow read: if true;
-      allow create: if logado();
+      allow create: if logado() &&
+        request.resource.data.get('donoUid', null) == uid();
       allow update, delete: if donoDe(barbeariaId);
     }
 
     match /barbeiros/{barbeiroId} {
       allow read: if true;
-      allow create: if logado();
+      allow create: if donoOuCriador(request.resource.data.barbeariaId);
       allow update, delete: if donoDe(resource.data.barbeariaId);
     }
 
     match /servicos/{servicoId} {
       allow read: if true;
-      allow create: if logado();
+      allow create: if donoOuCriador(request.resource.data.barbeariaId);
       allow update, delete: if donoDe(resource.data.barbeariaId);
     }
 
-    // Cliente agenda sem conta e pode cancelar/remarcar (só muda o
-    // status). Leitura pública no MVP para a agenda/horários livres;
-    // endurecer depois (ex.: Cloud Function para horários livres sem
-    // expor nome/telefone de outros clientes).
+    // Agendamento privado. Lista (query) só com escopo provado:
+    // clienteUid == uid (cliente) ou barbearia do dono. Leitura
+    // individual também libera agendamento sem conta pelo id
+    // (guardado no aparelho de quem agendou).
     match /agendamentos/{agendamentoId} {
+      allow get: if donoDe(resource.data.barbeariaId) ||
+        resource.data.get('clienteUid', null) == null ||
+        (logado() && resource.data.get('clienteUid', null) == uid());
+      allow list: if donoDe(resource.data.barbeariaId) ||
+        (logado() && resource.data.get('clienteUid', null) == uid());
+
+      // Sem conta (clienteUid nulo) ou logado agendando para si.
+      // Manual é só do dono da barbearia, sem clienteUid.
+      allow create: if request.resource.data.status == 'confirmado' &&
+        request.resource.data.clienteNome is string &&
+        request.resource.data.clienteNome.size() > 1 &&
+        request.resource.data.clienteTelefone is string &&
+        request.resource.data.manual is bool &&
+        request.resource.data.inicio is timestamp &&
+        request.resource.data.fim is timestamp &&
+        request.resource.data.fim > request.resource.data.inicio &&
+        (request.resource.data.manual == true
+          ? donoDe(request.resource.data.barbeariaId) &&
+            request.resource.data.get('clienteUid', null) == null
+          : request.resource.data.get('clienteUid', null) == null ||
+            (logado() &&
+             request.resource.data.get('clienteUid', null) == uid()));
+
+      allow update: if
+        // Dono da barbearia gerencia, sem trocar barbearia/cliente.
+        (donoDe(resource.data.barbeariaId) &&
+         request.resource.data.barbeariaId == resource.data.barbeariaId &&
+         request.resource.data.get('clienteUid', null) ==
+           resource.data.get('clienteUid', null)) ||
+        // Cliente logado cancela o próprio (remarcar = cancelar
+        // e agendar de novo).
+        (logado() &&
+         resource.data.get('clienteUid', null) == uid() &&
+         request.resource.data.diff(resource.data)
+           .affectedKeys().hasOnly(['status']) &&
+         request.resource.data.status == 'cancelado') ||
+        // Sem conta cancela pelo id guardado no aparelho.
+        (resource.data.get('clienteUid', null) == null &&
+         request.resource.data.diff(resource.data)
+           .affectedKeys().hasOnly(['status']) &&
+         request.resource.data.status == 'cancelado') ||
+        // Vincular à conta um agendamento feito sem conta neste
+        // aparelho (o app só chama para ids locais com o mesmo
+        // WhatsApp; só o campo clienteUid muda, para o próprio uid).
+        (logado() &&
+         resource.data.get('clienteUid', null) == null &&
+         request.resource.data.diff(resource.data)
+           .affectedKeys().hasOnly(['clienteUid']) &&
+         request.resource.data.get('clienteUid', null) == uid());
+      allow delete: if donoDe(resource.data.barbeariaId);
+    }
+
+    // Ocupação pública do horário, sem dados do cliente. Só pode
+    // espelhar um agendamento real (conferido com getAfter, que
+    // enxerga o agendamento criado na mesma escrita em lote):
+    // ninguém inventa ocupação para bloquear horário alheio.
+    match /ocupacoes/{agendamentoId} {
+      function espelhaAgendamento() {
+        let ag = getAfter(
+          /databases/$(database)/documents/agendamentos/$(agendamentoId)
+        ).data;
+        return request.resource.data.keys().hasOnly([
+            'barbeariaId', 'barbeiroId', 'servicoId',
+            'inicio', 'fim', 'status'
+          ]) &&
+          request.resource.data.barbeariaId == ag.barbeariaId &&
+          request.resource.data.barbeiroId == ag.barbeiroId &&
+          request.resource.data.servicoId == ag.servicoId &&
+          request.resource.data.inicio == ag.inicio &&
+          request.resource.data.fim == ag.fim &&
+          request.resource.data.status == ag.status;
+      }
+
       allow read: if true;
-      allow create: if request.resource.data.status == 'confirmado'
-        && request.resource.data.clienteNome is string
-        && request.resource.data.clienteNome.size() > 1;
-      allow update: if donoDe(resource.data.barbeariaId)
-        || request.resource.data.diff(resource.data)
-             .affectedKeys().hasOnly(['status']);
+      allow create, update: if espelhaAgendamento();
       allow delete: if donoDe(resource.data.barbeariaId);
     }
 
     // Avaliação pós-atendimento: nota da barbearia e do barbeiro
     // (1 a 5), comentário curto opcional. O documento precisa
     // apontar para um agendamento real, já terminado e não
-    // cancelado, da mesma barbearia/barbeiro/cliente.
+    // cancelado, da mesma barbearia/barbeiro/cliente. Se o
+    // agendamento tem conta, só ela avalia; sem conta, como antes.
     match /avaliacoes/{avaliacaoId} {
       allow read: if true;
-      allow create: if avaliacaoId == request.resource.data.agendamentoId
-        && request.resource.data.notaBarbearia is int
-        && request.resource.data.notaBarbearia >= 1
-        && request.resource.data.notaBarbearia <= 5
-        && request.resource.data.notaBarbeiro is int
-        && request.resource.data.notaBarbeiro >= 1
-        && request.resource.data.notaBarbeiro <= 5
-        && request.resource.data.comentario is string
-        && request.resource.data.comentario.size() <= 280
-        && exists(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
-        && get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
-             .data.barbeariaId == request.resource.data.barbeariaId
-        && get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
-             .data.barbeiroId == request.resource.data.barbeiroId
-        && get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
-             .data.clienteNome == request.resource.data.clienteNome
-        && get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
-             .data.status != 'cancelado'
-        && get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
-             .data.fim < request.time;
+      allow create: if avaliacaoId == request.resource.data.agendamentoId &&
+        request.resource.data.notaBarbearia is int &&
+        request.resource.data.notaBarbearia >= 1 &&
+        request.resource.data.notaBarbearia <= 5 &&
+        request.resource.data.notaBarbeiro is int &&
+        request.resource.data.notaBarbeiro >= 1 &&
+        request.resource.data.notaBarbeiro <= 5 &&
+        request.resource.data.comentario is string &&
+        request.resource.data.comentario.size() <= 280 &&
+        exists(/databases/$(database)/documents/agendamentos/$(avaliacaoId)) &&
+        get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+          .data.barbeariaId == request.resource.data.barbeariaId &&
+        get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+          .data.barbeiroId == request.resource.data.barbeiroId &&
+        get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+          .data.clienteNome == request.resource.data.clienteNome &&
+        get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+          .data.status != 'cancelado' &&
+        get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+          .data.fim < request.time &&
+        (get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+           .data.get('clienteUid', null) == null ||
+         (logado() &&
+          get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+            .data.get('clienteUid', null) == uid()));
       allow update, delete: if false;
     }
   }

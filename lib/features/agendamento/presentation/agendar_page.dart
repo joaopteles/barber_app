@@ -43,7 +43,7 @@ class _AgendarPageState extends State<AgendarPage> {
   void initState() {
     super.initState();
     final state = context.read<AppCubit>().state;
-    _nome.text = state.clienteNome ?? '';
+    _nome.text = state.clienteNome ?? state.usuario?.nome ?? '';
     _telefone.text = state.clienteTelefone ?? '';
   }
 
@@ -339,9 +339,13 @@ class _AgendarPageState extends State<AgendarPage> {
       servicoId: servico.id,
       clienteNome: _nome.text.trim(),
       clienteTelefone: _telefone.text.trim(),
+      // Logado (cliente ou dono agendando para si): amarra à
+      // conta. Sem conta: null, como sempre foi.
+      clienteUid: cubit.state.usuario?.id,
       inicio: horario,
       duracaoMinutos: servico.duracaoMinutos,
     );
+    await cubit.registrarAgendamentoLocal(agendamento.id);
     await cubit.identificarCliente(
       _nome.text.trim(),
       _telefone.text.trim(),

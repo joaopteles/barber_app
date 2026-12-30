@@ -6,11 +6,14 @@ import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
 import '../../../core/env.dart';
 import '../../../data/models.dart';
+import '../../auth/domain/auth_repository.dart';
+import '../../auth/presentation/login_page.dart';
 import '../domain/agenda.dart';
 import 'agendar_page.dart';
 
-/// Agendamentos do cliente, identificados pelo nome/WhatsApp
-/// guardados no aparelho (sem cadastro pesado).
+/// Agendamentos do cliente. Logado (conta opcional, feature 19),
+/// mostra os vinculados à conta em qualquer aparelho; sem conta,
+/// os guardados neste aparelho (ids locais + nome/WhatsApp).
 class MeusAgendamentosPage extends StatelessWidget {
   const MeusAgendamentosPage({super.key});
 
@@ -18,18 +21,32 @@ class MeusAgendamentosPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.watch<AppCubit>();
     final repo = cubit.repo;
+    final usuario = cubit.state.usuario;
     final nome = cubit.state.clienteNome;
     final telefone = cubit.state.clienteTelefone;
+    final idsLocais = cubit.state.agendamentosLocaisIds;
 
     final itens = <(Barbearia, Agendamento)>[];
+    final vistos = <String>{};
     for (final b in repo.barbearias()) {
       for (final a in repo.agendamentos(b.id)) {
-        final ehMeu = (telefone != null &&
-                telefone.isNotEmpty &&
-                a.clienteTelefone == telefone) ||
-            (nome != null && a.clienteNome == nome) ||
-            (nome == null && a.clienteNome == 'Você (demo)');
-        if (ehMeu) itens.add((b, a));
+        // Ocupação pública (sem cliente) nunca é "meu".
+        if (a.clienteNome.isEmpty) continue;
+        final bool ehMeu;
+        if (usuario != null) {
+          // Logado: só a conta e o que foi feito neste aparelho.
+          // Nome/WhatsApp sozinhos não mostram agendamento de
+          // outra pessoa com o mesmo nome.
+          ehMeu = a.clienteUid == usuario.id || idsLocais.contains(a.id);
+        } else {
+          ehMeu = idsLocais.contains(a.id) ||
+              (telefone != null &&
+                  telefone.isNotEmpty &&
+                  a.clienteTelefone == telefone) ||
+              (nome != null && a.clienteNome == nome) ||
+              (nome == null && a.clienteNome == 'Você (demo)');
+        }
+        if (ehMeu && vistos.add(a.id)) itens.add((b, a));
       }
     }
     itens.sort((x, y) => x.$2.inicio.compareTo(y.$2.inicio));
@@ -40,37 +57,79 @@ class MeusAgendamentosPage extends StatelessWidget {
         actions: [SeloAmbiente(isProd: Env.isProd, label: Env.label)],
       ),
       body: ConteudoCentral(
-        child: itens.isEmpty
-            ? const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(AppSpacing.lg),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.event_note,
-                        size: 56,
-                        color: AppColors.dourado,
+        child: ListView(
+          padding: paddingPagina(context),
+          children: [
+            _CartaoConta(usuario: usuario),
+            const SizedBox(height: AppSpacing.md),
+            if (itens.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.event_note,
+                      size: 56,
+                      color: AppColors.dourado,
+                    ),
+                    SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Nenhum agendamento ainda',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
                       ),
-                      SizedBox(height: AppSpacing.md),
-                      Text(
-                        'Nenhum agendamento ainda',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               )
-            : ListView(
-                padding: paddingPagina(context),
-                children: [
-                  for (final (barbearia, ag) in itens)
-                    _CartaoAgendamento(barbearia: barbearia, agendamento: ag),
-                ],
-              ),
+            else
+              for (final (barbearia, ag) in itens)
+                _CartaoAgendamento(barbearia: barbearia, agendamento: ag),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Entrada da conta opcional do cliente: visitante pode entrar/
+/// criar conta; cliente logado vê o nome e pode sair. Dono logado
+/// não precisa do cartão aqui.
+class _CartaoConta extends StatelessWidget {
+  const _CartaoConta({required this.usuario});
+
+  final Usuario? usuario;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.watch<AppCubit>();
+    if (usuario == null) {
+      return Card(
+        child: ListTile(
+          leading: const Icon(Icons.person, color: AppColors.ambar),
+          title: const Text('Entrar'),
+          subtitle: const Text('Veja seus agendamentos em qualquer aparelho.'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const LoginPage(comoCliente: true),
+            ),
+          ),
+        ),
+      );
+    }
+    if (!usuario!.ehCliente) return const SizedBox.shrink();
+    return Card(
+      child: ListTile(
+        leading: AvatarRente(nome: usuario!.nome),
+        title: Text('Olá, ${usuario!.nome}'),
+        subtitle: Text(usuario!.email),
+        trailing: TextButton(
+          onPressed: () => cubit.sair(),
+          child: const Text('Sair'),
+        ),
       ),
     );
   }

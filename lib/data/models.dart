@@ -43,6 +43,7 @@ class Barbearia {
     this.capaUrl,
     this.antecedenciaCancelamentoHoras = 2,
     this.statusAssinatura = StatusAssinatura.teste,
+    this.donoUid,
   });
 
   final String id;
@@ -68,6 +69,11 @@ class Barbearia {
   /// Antecedência mínima (horas) para o cliente cancelar/remarcar.
   final int antecedenciaCancelamentoHoras;
   final StatusAssinatura statusAssinatura;
+
+  /// UID do dono que criou a barbearia (regras do Firestore usam
+  /// para impedir vincular o perfil à barbearia de outra pessoa).
+  /// Nulo nas barbearias demo/legadas.
+  final String? donoUid;
 
   bool get assinaturaLiberada =>
       statusAssinatura != StatusAssinatura.inadimplente;
@@ -96,6 +102,7 @@ class Barbearia {
       antecedenciaCancelamentoHoras:
           antecedenciaCancelamentoHoras ?? this.antecedenciaCancelamentoHoras,
       statusAssinatura: statusAssinatura ?? this.statusAssinatura,
+      donoUid: donoUid,
     );
   }
 }
@@ -182,6 +189,7 @@ class Agendamento {
     required this.inicio,
     required this.fim,
     this.clienteTelefone = '',
+    this.clienteUid,
     this.status = StatusAgendamento.confirmado,
     this.manual = false,
   });
@@ -192,6 +200,11 @@ class Agendamento {
   final String servicoId;
   final String clienteNome;
   final String clienteTelefone;
+
+  /// Conta do cliente que agendou logado (feature 19). Nulo em
+  /// agendamento sem conta ou manual: nome + WhatsApp continuam
+  /// sendo a identificação nesses casos.
+  final String? clienteUid;
   final DateTime inicio;
   final DateTime fim;
   final StatusAgendamento status;
@@ -199,7 +212,7 @@ class Agendamento {
   /// Criado pelo dono/barbeiro (telefone/presencial), não pelo cliente.
   final bool manual;
 
-  Agendamento copyWith({StatusAgendamento? status}) {
+  Agendamento copyWith({StatusAgendamento? status, String? clienteUid}) {
     return Agendamento(
       id: id,
       barbeariaId: barbeariaId,
@@ -207,6 +220,7 @@ class Agendamento {
       servicoId: servicoId,
       clienteNome: clienteNome,
       clienteTelefone: clienteTelefone,
+      clienteUid: clienteUid ?? this.clienteUid,
       inicio: inicio,
       fim: fim,
       status: status ?? this.status,

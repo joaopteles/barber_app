@@ -13,6 +13,7 @@ import '../../../core/env.dart';
 import '../../../data/models.dart';
 import '../../../data/repositorio.dart';
 import '../../agendamento/domain/agenda.dart';
+import '../../agendamento/presentation/meus_agendamentos_page.dart';
 import '../../auth/domain/auth_repository.dart';
 import '../../barbearias/presentation/barbearia_page.dart';
 
@@ -1324,6 +1325,41 @@ class _SemBarbeariaPageState extends State<_SemBarbeariaPage> {
   @override
   Widget build(BuildContext context) {
     final usuario = context.watch<AppCubit>().state.usuario;
+    // Conta de cliente não gerencia nem cria barbearia por aqui.
+    if (usuario?.ehCliente == true) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Minha conta'),
+          actions: [SeloAmbiente(isProd: Env.isProd, label: Env.label)],
+        ),
+        body: ConteudoCentral(
+          child: ListView(
+            padding: paddingPagina(context),
+            children: [
+              Text(
+                'Olá, ${usuario!.nome}',
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              const Text(
+                'Esta é uma conta de cliente.',
+                style: TextStyle(color: AppColors.cinza),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.icon(
+                icon: const Icon(Icons.event_note),
+                label: const Text('Meus agendamentos'),
+                onPressed: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(
+                    builder: (_) => const MeusAgendamentosPage(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Criar barbearia'),

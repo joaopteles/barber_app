@@ -10,7 +10,7 @@ import '../domain/auth_repository.dart';
 /// Firestore; se as regras ainda não foram publicadas e a leitura/
 /// escrita do perfil falhar, o login continua funcionando com os
 /// dados básicos da conta.
-class AuthRepositoryFirebase implements AuthRepository {
+class AuthRepositoryFirebase extends AuthRepository {
   AuthRepositoryFirebase({fb.FirebaseAuth? auth, FirebaseFirestore? db})
       : _auth = auth ?? fb.FirebaseAuth.instance,
         _db = db ?? FirebaseFirestore.instance;
@@ -24,11 +24,12 @@ class AuthRepositoryFirebase implements AuthRepository {
   ({String email, String senha})? get contaDemo => null;
 
   Future<Usuario> _perfil(fb.User user,
-      {String? nome, String? barbeariaId}) async {
+      {String? nome, String? barbeariaId, Papel papelNovo = Papel.dono}) async {
     var usuario = Usuario(
       id: user.uid,
       nome: nome ?? user.displayName ?? user.email?.split('@').first ?? '',
       email: user.email ?? '',
+      papel: papelNovo,
       barbeariaId: barbeariaId,
     );
     try {
@@ -88,6 +89,34 @@ class AuthRepositoryFirebase implements AuthRepository {
     required String email,
     required String senha,
     String? barbeariaId,
+  }) =>
+      _cadastrar(
+        nome: nome,
+        email: email,
+        senha: senha,
+        barbeariaId: barbeariaId,
+        papel: Papel.dono,
+      );
+
+  @override
+  Future<Usuario> cadastrarCliente({
+    required String nome,
+    required String email,
+    required String senha,
+  }) =>
+      _cadastrar(
+        nome: nome,
+        email: email,
+        senha: senha,
+        papel: Papel.cliente,
+      );
+
+  Future<Usuario> _cadastrar({
+    required String nome,
+    required String email,
+    required String senha,
+    String? barbeariaId,
+    required Papel papel,
   }) async {
     final erro = validarCadastro(nome: nome, email: email, senha: senha);
     if (erro != null) throw AuthException(erro);
@@ -98,7 +127,7 @@ class AuthRepositoryFirebase implements AuthRepository {
       );
       await cred.user?.updateDisplayName(nome.trim());
       return await _perfil(cred.user!,
-          nome: nome.trim(), barbeariaId: barbeariaId);
+          nome: nome.trim(), barbeariaId: barbeariaId, papelNovo: papel);
     } on fb.FirebaseAuthException catch (e) {
       throw _traduzir(e);
     }
@@ -121,13 +150,20 @@ class AuthRepositoryFirebase implements AuthRepository {
   }
 
   @override
-  Future<Usuario> entrarComGoogle() async {
+  Future<Usuario> entrarComGoogle() => _entrarComGoogle(Papel.dono);
+
+  @override
+  Future<Usuario> entrarComGoogleCliente() => _entrarComGoogle(Papel.cliente);
+
+  /// Conta nova nasce com [papelNovo]; conta existente mantém o
+  /// papel e o vínculo que já tem no perfil.
+  Future<Usuario> _entrarComGoogle(Papel papelNovo) async {
     try {
       final provider = fb.GoogleAuthProvider();
       final cred = kIsWeb
           ? await _auth.signInWithPopup(provider)
           : await _auth.signInWithProvider(provider);
-      return await _perfil(cred.user!);
+      return await _perfil(cred.user!, papelNovo: papelNovo);
     } on fb.FirebaseAuthException catch (e) {
       throw _traduzir(e);
     }

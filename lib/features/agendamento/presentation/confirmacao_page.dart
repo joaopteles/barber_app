@@ -7,6 +7,7 @@ import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
 import '../../../core/env.dart';
 import '../../../data/models.dart';
+import '../../auth/presentation/login_page.dart';
 import '../domain/agenda.dart';
 import 'agendar_page.dart';
 import 'meus_agendamentos_page.dart';
@@ -203,6 +204,18 @@ class ConfirmacaoPage extends StatelessWidget {
                   context,
                   barbearia: barbearia,
                   agendamento: agendamento,
+                ),
+              ),
+            ],
+            if (!cubit.state.logado) ...[
+              const SizedBox(height: AppSpacing.md),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.person),
+                label: const Text('Salvar na minha conta'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const LoginPage(comoCliente: true),
+                  ),
                 ),
               ),
             ],

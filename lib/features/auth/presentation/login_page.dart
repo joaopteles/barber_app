@@ -5,18 +5,22 @@ import '../../../app_state.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
 import '../../../core/env.dart';
+import '../../agendamento/presentation/meus_agendamentos_page.dart';
 import '../../gestao/presentation/gestao_page.dart';
 import '../domain/auth_repository.dart';
 
-/// Entrar / criar conta do dono (ou barbeiro).
+/// Entrar / criar conta. No modo padrão é a conta do dono (ou
+/// barbeiro); com [comoCliente], é a conta opcional do cliente
+/// (feature 19), sem barbearia e sem acesso à gestão.
 ///
 /// Por trás está o [AuthRepository] ativo (Firebase quando
 /// conectado; fake só como fallback sem Firebase). O card "Conta
-/// demo" só aparece se esse auth oferecer [AuthRepository.contaDemo]
-/// — com Firebase, a credencial demo não existe e não é exibida.
-/// Cliente final não precisa de conta.
+/// demo" só aparece se esse auth oferecer a credencial demo do
+/// modo — com Firebase, ela não existe e não é exibida.
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.comoCliente = false});
+
+  final bool comoCliente;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -48,7 +52,7 @@ class _LoginPageState extends State<LoginPage> {
 
     if (usuario != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Conta da barbearia')),
+        appBar: AppBar(title: const Text('Minha conta')),
         body: ConteudoCentral(
           child: ListView(
             padding: paddingPagina(context),
@@ -67,13 +71,24 @@ class _LoginPageState extends State<LoginPage> {
                 style: const TextStyle(color: AppColors.cinza),
               ),
               const SizedBox(height: AppSpacing.lg),
-              FilledButton.icon(
-                icon: const Icon(Icons.storefront),
-                label: const Text('Abrir painel'),
-                onPressed: () => Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const GestaoPage()),
+              if (usuario.ehCliente)
+                FilledButton.icon(
+                  icon: const Icon(Icons.event_note),
+                  label: const Text('Meus agendamentos'),
+                  onPressed: () => Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(
+                      builder: (_) => const MeusAgendamentosPage(),
+                    ),
+                  ),
+                )
+              else
+                FilledButton.icon(
+                  icon: const Icon(Icons.storefront),
+                  label: const Text('Abrir painel'),
+                  onPressed: () => Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const GestaoPage()),
+                  ),
                 ),
-              ),
               const SizedBox(height: AppSpacing.sm),
               OutlinedButton(
                 onPressed: () async {
@@ -106,15 +121,17 @@ class _LoginPageState extends State<LoginPage> {
                   prefixIcon: Icon(Icons.person),
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: _nomeBarbearia,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Nome da barbearia',
-                  prefixIcon: Icon(Icons.storefront),
+              if (!widget.comoCliente) ...[
+                const SizedBox(height: AppSpacing.md),
+                TextField(
+                  controller: _nomeBarbearia,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Nome da barbearia',
+                    prefixIcon: Icon(Icons.storefront),
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: AppSpacing.md),
             ],
             TextField(
@@ -161,14 +178,10 @@ class _LoginPageState extends State<LoginPage> {
                         _erro = null;
                       });
                       try {
-                        await context.read<AppCubit>().entrarComGoogle();
-                        if (context.mounted) {
-                          Navigator.of(context).pushReplacement(
-                            MaterialPageRoute(
-                              builder: (_) => const GestaoPage(),
-                            ),
-                          );
-                        }
+                        final usuario = await context
+                            .read<AppCubit>()
+                            .entrarComGoogle(comoCliente: widget.comoCliente);
+                        if (context.mounted) _aposEntrar(usuario);
                       } on AuthException catch (e) {
                         setState(() => _erro = e.mensagem);
                       } catch (_) {
@@ -188,7 +201,10 @@ class _LoginPageState extends State<LoginPage> {
                 _criandoConta ? 'Já tenho conta' : 'Criar conta',
               ),
             ),
-            if (cubit.auth.contaDemo case final contaDemo?) ...[
+            if ((widget.comoCliente
+                    ? cubit.auth.contaDemoCliente
+                    : cubit.auth.contaDemo)
+                case final contaDemo?) ...[
               const SizedBox(height: AppSpacing.lg),
               Card(
                 child: ListTile(
@@ -219,6 +235,18 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  /// Cliente volta para onde estava (Meus agendamentos/confirmação);
+  /// dono vai para o painel. Conta de cliente nunca cai na gestão.
+  void _aposEntrar(Usuario usuario) {
+    if (widget.comoCliente || usuario.ehCliente) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const GestaoPage()),
+      );
+    }
+  }
+
   Future<void> _enviar() async {
     final cubit = context.read<AppCubit>();
     setState(() {
@@ -226,23 +254,28 @@ class _LoginPageState extends State<LoginPage> {
       _erro = null;
     });
     try {
-      if (_criandoConta) {
+      final Usuario usuario;
+      if (_criandoConta && widget.comoCliente) {
+        usuario = await cubit.cadastrarCliente(
+          nome: _nome.text,
+          email: _email.text,
+          senha: _senha.text,
+        );
+      } else if (_criandoConta) {
         if (_nomeBarbearia.text.trim().length < 2) {
           throw const AuthException('Informe o nome da barbearia.');
         }
-        await cubit.cadastrarDono(
+        usuario = await cubit.cadastrarDono(
           nome: _nome.text,
           email: _email.text,
           senha: _senha.text,
           nomeBarbearia: _nomeBarbearia.text,
         );
       } else {
-        await cubit.entrar(_email.text, _senha.text);
+        usuario = await cubit.entrar(_email.text, _senha.text);
       }
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const GestaoPage()),
-      );
+      _aposEntrar(usuario);
     } on AuthException catch (e) {
       setState(() => _erro = e.mensagem);
     } catch (_) {

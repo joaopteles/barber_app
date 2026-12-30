@@ -1,7 +1,9 @@
 import '../../../data/models.dart';
 
-/// Usuário autenticado (dono/barbeiro). Cliente final não precisa de
-/// conta para agendar: identifica-se com nome + WhatsApp no fluxo.
+/// Usuário autenticado. Dono/barbeiro gerencia uma barbearia;
+/// cliente (feature 19) tem conta opcional só para ver os próprios
+/// agendamentos em qualquer aparelho — agendar sem conta, com
+/// nome + WhatsApp, continua funcionando igual.
 class Usuario {
   const Usuario({
     required this.id,
@@ -17,15 +19,26 @@ class Usuario {
   final Papel papel;
 
   /// Barbearia que o usuário gerencia (dono/barbeiro).
+  /// Cliente não tem barbearia vinculada.
   final String? barbeariaId;
 
-  Usuario copyWith({String? nome, Papel? papel, String? barbeariaId}) {
+  bool get ehCliente => papel == Papel.cliente;
+
+  /// Só quem tem barbearia vinculada (e não é cliente) gerencia.
+  bool get ehDono => papel != Papel.cliente && barbeariaId != null;
+
+  Usuario copyWith({
+    String? nome,
+    Papel? papel,
+    String? barbeariaId,
+    bool limparBarbearia = false,
+  }) {
     return Usuario(
       id: id,
       nome: nome ?? this.nome,
       email: email,
       papel: papel ?? this.papel,
-      barbeariaId: barbeariaId ?? this.barbeariaId,
+      barbeariaId: limparBarbearia ? null : (barbeariaId ?? this.barbeariaId),
     );
   }
 
@@ -67,6 +80,10 @@ abstract class AuthRepository {
   /// demo" se a implementação ativa souber autenticar essa conta.
   ({String email, String senha})? get contaDemo => null;
 
+  /// Conta demo de cliente (só no auth fake), oferecida no login
+  /// do cliente. Null no auth real.
+  ({String email, String senha})? get contaDemoCliente => null;
+
   Future<Usuario?> sessaoAtual();
 
   Future<Usuario> cadastrar({
@@ -79,6 +96,30 @@ abstract class AuthRepository {
   Future<Usuario> entrar({required String email, required String senha});
 
   Future<Usuario> entrarComGoogle();
+
+  /// Cadastro de cliente: conta sem barbearia, papel cliente.
+  /// Implementações podem sobrescrever para já gravar o perfil
+  /// como cliente; o padrão cadastra e ajusta o perfil.
+  Future<Usuario> cadastrarCliente({
+    required String nome,
+    required String email,
+    required String senha,
+  }) async {
+    final usuario = await cadastrar(nome: nome, email: email, senha: senha);
+    return atualizarPerfil(
+      usuario.copyWith(papel: Papel.cliente, limparBarbearia: true),
+    );
+  }
+
+  /// Login com Google como cliente: conta nova nasce cliente;
+  /// conta existente mantém o papel dela (dono continua dono).
+  Future<Usuario> entrarComGoogleCliente() async {
+    final usuario = await entrarComGoogle();
+    if (usuario.barbeariaId == null && !usuario.ehCliente) {
+      return atualizarPerfil(usuario.copyWith(papel: Papel.cliente));
+    }
+    return usuario;
+  }
 
   /// Atualiza nome/papel/barbearia do perfil (ex.: vincular a
   /// barbearia recém-criada no cadastro do dono).

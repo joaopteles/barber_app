@@ -22,17 +22,17 @@ Uma pessoa pode ser `cliente` em várias barbearias e, em tese, `barbeiro` numa 
 
 ## Coleções
 
-### `usuarios/{uid}`
+### `users/{uid}`
 
-Perfil de quem fez login (dono, barbeiro ou cliente cadastrado).
+Perfil de quem fez login (implementado; coleção `users`). Cliente tem conta opcional (feature 19): `papel: cliente` e `barbeariaId` nulo — não gerencia nada, só vê os próprios agendamentos. Dono/barbeiro têm `barbeariaId` da barbearia que gerenciam; as regras só deixam vincular a barbearia criada pelo próprio usuário (`barbearias/{id}.donoUid == uid`) ou manter vínculo já existente.
 
 | Campo | Tipo | Notas |
 |---|---|---|
+| `id` | string | Igual ao `uid` |
 | `nome` | string | |
 | `email` | string | Do Auth |
-| `telefone` | string | WhatsApp, formato livre por enquanto |
-| `fotoUrl` | string? | Opcional |
-| `criadoEm` / `atualizadoEm` | Timestamp | |
+| `papel` | string | `dono`, `barbeiro` ou `cliente` |
+| `barbeariaId` | string? | Nulo para cliente e para dono ainda sem barbearia |
 
 ### `barbearias/{barbeariaId}`
 
@@ -43,7 +43,7 @@ Perfil de quem fez login (dono, barbeiro ou cliente cadastrado).
 | `fotoUrl` | string? | Foto de perfil da barbearia (única personalização visual por enquanto) |
 | `endereco` | string | Texto livre no MVP |
 | `telefone` | string | |
-| `donoId` | string | `uid` do dono |
+| `donoUid` | string? | `uid` do dono que criou (feature 19); nulo nas demo/legadas. As regras usam para impedir vincular perfil à barbearia de outra pessoa |
 | `slug` | string | Para o link compartilhável (ex.: `https://joaopteles.github.io/barber_app/#/b/barbearia-do-ze`; domínio próprio é placeholder futuro — `navalha.app` é de outra empresa, não usar). Único |
 | `antecedenciaCancelamentoMin` | int | Antecedência mínima p/ cliente cancelar/remarcar, configurável pelo dono. Ex.: `120` = 2h |
 | `ativa` | bool | Espelho rápido do status da assinatura para bloquear uso |
@@ -98,7 +98,7 @@ Os horários livres são calculados: jornada do dia − agendamentos existentes 
 |---|---|---|
 | `barbeariaId` | string | |
 | `barbeiroId` | string | `uid` do barbeiro |
-| `clienteId` | string? | `uid` se logado; nulo em agendamento manual de cliente sem conta |
+| `clienteUid` | string? | `uid` da conta do cliente se agendou logado (feature 19); nulo sem conta ou manual. Lista só do próprio cliente ou do dono da barbearia |
 | `clienteNome` | string | Sempre gravado (manual ou não) |
 | `clienteTelefone` | string | Para contato/lembrete |
 | `servicoId` | string | |
@@ -112,6 +112,20 @@ Os horários livres são calculados: jornada do dia − agendamentos existentes 
 | `criadoEm` / `atualizadoEm` | Timestamp | |
 
 Conflito de horário: antes de gravar, consultar agendamentos do barbeiro com `status == confirmado` e intervalo sobreposto. No Firestore isso é feito em transação na camada de dados (e, se um dia houver backend próprio/Cloud Functions, a validação definitiva mora lá).
+
+### `ocupacoes/{agendamentoId}`
+
+Espelho público do agendamento para calcular horários livres sem expor o cliente (feature 19, implementada). Mesmo id do agendamento; gravado na mesma escrita em lote ao agendar/cancelar e por backfill ao abrir o app logado. As regras conferem cada campo contra o agendamento real (`getAfter`), então ninguém inventa ocupação para bloquear horário alheio.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `barbeariaId` | string | |
+| `barbeiroId` | string | |
+| `servicoId` | string | |
+| `inicio` / `fim` | Timestamp | Iguais aos do agendamento |
+| `status` | string | Igual ao do agendamento; cancelado libera o horário |
+
+Sem `clienteNome`, `clienteTelefone` ou `clienteUid` — de propósito.
 
 ### `assinaturas/{assinaturaId}`
 

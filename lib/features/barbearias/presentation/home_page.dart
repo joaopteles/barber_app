@@ -46,7 +46,8 @@ class HomePage extends StatelessWidget {
                       tooltip: state.logado ? state.usuarioNome : 'Entrar',
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => const LoginPage(),
+                          builder: (_) =>
+                              LoginPage(comoCliente: state.ehCliente),
                         ),
                       ),
                     ),
@@ -123,11 +124,11 @@ class HomePage extends StatelessWidget {
                         _CartaoPerfil(
                           icone: Icons.storefront,
                           titulo: 'Sou barbearia',
-                          rotuloBotao: state.logado ? 'Abrir painel' : 'Entrar',
+                          rotuloBotao: state.ehDono ? 'Abrir painel' : 'Entrar',
                           destaque: true,
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => state.logado
+                              builder: (_) => state.ehDono
                                   ? const GestaoPage()
                                   : const LoginPage(),
                             ),
@@ -142,6 +143,9 @@ class HomePage extends StatelessWidget {
                             color: AppColors.ambar,
                           ),
                           title: const Text('Meus agendamentos'),
+                          subtitle: state.ehCliente
+                              ? Text(state.usuarioNome ?? '')
+                              : null,
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(

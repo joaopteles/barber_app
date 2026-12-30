@@ -1,3 +1,4 @@
+import '../features/auth/domain/auth_repository.dart';
 import 'models.dart';
 
 /// Contrato da camada de dados. Hoje: [RepositorioSeed] em memória.
@@ -36,10 +37,40 @@ abstract class Repositorio {
     required DateTime inicio,
     required int duracaoMinutos,
     String clienteTelefone = '',
+    String? clienteUid,
     bool manual = false,
   });
 
   void cancelarAgendamento(String agendamentoId);
+
+  /// Agendamentos vinculados à conta do cliente (feature 19),
+  /// de qualquer barbearia, em ordem de horário.
+  List<Agendamento> agendamentosDoCliente(String clienteUid) {
+    final lista = <Agendamento>[
+      for (final b in barbearias())
+        ...agendamentos(b.id).where((a) => a.clienteUid == clienteUid),
+    ]..sort((a, b) => a.inicio.compareTo(b.inicio));
+    return lista;
+  }
+
+  /// Informa quem está logado (e os agendamentos guardados neste
+  /// aparelho) para o repositório carregar só o que essa pessoa
+  /// pode ver: os próprios agendamentos e, se dono, os da
+  /// barbearia dele. No seed é no-op.
+  Future<void> sincronizarUsuario(
+    Usuario? usuario, {
+    List<String> agendamentosLocaisIds = const [],
+  }) async {}
+
+  /// Vincula à conta agendamentos feitos sem conta neste aparelho:
+  /// só os ids guardados localmente e com o mesmo WhatsApp
+  /// informado. Retorna quantos foram vinculados.
+  Future<int> vincularAgendamentosLocais({
+    required String clienteUid,
+    required String telefone,
+    required List<String> agendamentosLocaisIds,
+  }) async =>
+      0;
   Barbeiro adicionarBarbeiro(String barbeariaId, String nome,
       {String? fotoUrl});
   Barbeiro salvarBarbeiro(Barbeiro barbeiro);
@@ -53,6 +84,7 @@ abstract class Repositorio {
   Barbearia criarBarbearia({
     required String nomeBarbearia,
     required String nomeDono,
+    String? donoUid,
   });
 }
 
@@ -110,7 +142,7 @@ void validarAvaliacao({
   }
 }
 
-class RepositorioSeed implements Repositorio {
+class RepositorioSeed extends Repositorio {
   RepositorioSeed() {
     final hoje = DateTime.now();
     DateTime em(int dias, int hora, int minuto) => DateTime(
@@ -137,6 +169,8 @@ class RepositorioSeed implements Repositorio {
         barbeiroId: 'bar1',
         servicoId: 's3',
         clienteNome: 'Você (demo)',
+        clienteTelefone: '(31) 99999-9999',
+        clienteUid: 'u-cliente-demo',
         inicio: em(1, 14, 0),
         fim: em(1, 14, 50),
       ),
@@ -157,6 +191,8 @@ class RepositorioSeed implements Repositorio {
         barbeiroId: 'bar1',
         servicoId: 's1',
         clienteNome: 'Você (demo)',
+        clienteTelefone: '(31) 99999-9999',
+        clienteUid: 'u-cliente-demo',
         inicio: em(-2, 10, 0),
         fim: em(-2, 10, 30),
       ),
@@ -358,6 +394,7 @@ class RepositorioSeed implements Repositorio {
     required DateTime inicio,
     required int duracaoMinutos,
     String clienteTelefone = '',
+    String? clienteUid,
     bool manual = false,
   }) {
     final ag = Agendamento(
@@ -367,6 +404,7 @@ class RepositorioSeed implements Repositorio {
       servicoId: servicoId,
       clienteNome: clienteNome,
       clienteTelefone: clienteTelefone,
+      clienteUid: clienteUid,
       inicio: inicio,
       fim: inicio.add(Duration(minutes: duracaoMinutos)),
       manual: manual,
@@ -419,6 +457,27 @@ class RepositorioSeed implements Repositorio {
       _agendamentos[i] =
           _agendamentos[i].copyWith(status: StatusAgendamento.cancelado);
     }
+  }
+
+  @override
+  Future<int> vincularAgendamentosLocais({
+    required String clienteUid,
+    required String telefone,
+    required List<String> agendamentosLocaisIds,
+  }) async {
+    final digitos = telefone.replaceAll(RegExp(r'\D'), '');
+    if (digitos.isEmpty) return 0;
+    var vinculados = 0;
+    for (var i = 0; i < _agendamentos.length; i++) {
+      final a = _agendamentos[i];
+      if (a.clienteUid == null &&
+          agendamentosLocaisIds.contains(a.id) &&
+          a.clienteTelefone.replaceAll(RegExp(r'\D'), '') == digitos) {
+        _agendamentos[i] = a.copyWith(clienteUid: clienteUid);
+        vinculados++;
+      }
+    }
+    return vinculados;
   }
 
   @override
@@ -475,6 +534,7 @@ class RepositorioSeed implements Repositorio {
   Barbearia criarBarbearia({
     required String nomeBarbearia,
     required String nomeDono,
+    String? donoUid,
   }) {
     final id = 'b${_seq++}';
     var slug = _slugificar(nomeBarbearia);
@@ -489,6 +549,7 @@ class RepositorioSeed implements Repositorio {
       descricao: 'Barbearia recém-criada no Rente.',
       capaUrl: 'https://images.unsplash.com/photo-1585747860715-2ba37e788b70'
           '?auto=format&fit=crop&w=1400&q=80',
+      donoUid: donoUid,
     );
     _barbearias.add(barbearia);
     _barbeiros.add(Barbeiro(

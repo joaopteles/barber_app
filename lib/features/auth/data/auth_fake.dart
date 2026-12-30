@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../data/models.dart';
 import '../domain/auth_repository.dart';
 
 /// Implementação FAKE de autenticação, enquanto as configs do
@@ -11,7 +12,7 @@ import '../domain/auth_repository.dart';
 /// ATENÇÃO: isto NÃO é autenticação de verdade — senha em texto puro
 /// local, só para demonstração. A troca pela implementação Firebase
 /// está documentada em `AuthRepository` e docs/ambientes.md.
-class AuthRepositoryFake implements AuthRepository {
+class AuthRepositoryFake extends AuthRepository {
   static const _chaveContas = 'rente_fake_contas';
   static const _chaveSessao = 'rente_fake_sessao';
   // Chaves do nome antigo (Navalha), lidas como fallback na migração.
@@ -24,9 +25,19 @@ class AuthRepositoryFake implements AuthRepository {
   static const emailDemo = 'dono@domcorte.com.br';
   static const senhaDemo = 'rente123';
 
+  /// Conta demo do cliente (feature 19): os agendamentos "Você
+  /// (demo)" do seed estão vinculados a este uid.
+  static const emailDemoCliente = 'cliente@demo.com.br';
+  static const senhaDemoCliente = 'rente123';
+  static const idDemoCliente = 'u-cliente-demo';
+
   @override
   ({String email, String senha})? get contaDemo =>
       (email: emailDemo, senha: senhaDemo);
+
+  @override
+  ({String email, String senha})? get contaDemoCliente =>
+      (email: emailDemoCliente, senha: senhaDemoCliente);
 
   Future<Map<String, dynamic>> _contas() async {
     final prefs = await SharedPreferences.getInstance();
@@ -60,12 +71,42 @@ class AuthRepositoryFake implements AuthRepository {
     required String email,
     required String senha,
     String? barbeariaId,
+  }) =>
+      _cadastrar(
+        nome: nome,
+        email: email,
+        senha: senha,
+        barbeariaId: barbeariaId,
+        papel: Papel.dono,
+      );
+
+  @override
+  Future<Usuario> cadastrarCliente({
+    required String nome,
+    required String email,
+    required String senha,
+  }) =>
+      _cadastrar(
+        nome: nome,
+        email: email,
+        senha: senha,
+        papel: Papel.cliente,
+      );
+
+  Future<Usuario> _cadastrar({
+    required String nome,
+    required String email,
+    required String senha,
+    String? barbeariaId,
+    required Papel papel,
   }) async {
     final erro = validarCadastro(nome: nome, email: email, senha: senha);
     if (erro != null) throw AuthException(erro);
     final chave = email.trim().toLowerCase();
     final contas = await _contas();
-    if (chave == emailDemo || contas.containsKey(chave)) {
+    if (chave == emailDemo ||
+        chave == emailDemoCliente ||
+        contas.containsKey(chave)) {
       throw const AuthException(
         'Já existe uma conta com esse e-mail. Faça login.',
       );
@@ -74,6 +115,7 @@ class AuthRepositoryFake implements AuthRepository {
       id: 'u${DateTime.now().microsecondsSinceEpoch}',
       nome: nome.trim(),
       email: chave,
+      papel: papel,
       barbeariaId: barbeariaId,
     );
     contas[chave] = {'senha': senha, 'usuario': usuario.toJson()};
@@ -99,6 +141,16 @@ class AuthRepositoryFake implements AuthRepository {
       await _salvarSessao(usuario);
       return usuario;
     }
+    if (chave == emailDemoCliente && senha == senhaDemoCliente) {
+      const usuario = Usuario(
+        id: idDemoCliente,
+        nome: 'Você (demo)',
+        email: emailDemoCliente,
+        papel: Papel.cliente,
+      );
+      await _salvarSessao(usuario);
+      return usuario;
+    }
     final contas = await _contas();
     final conta = contas[chave] as Map<String, dynamic>?;
     if (conta == null || conta['senha'] != senha) {
@@ -118,6 +170,16 @@ class AuthRepositoryFake implements AuthRepository {
 
   @override
   Future<Usuario> atualizarPerfil(Usuario usuario) async {
+    // Persiste também na conta guardada: sem isso, sair e entrar
+    // de novo perdia o vínculo com a barbearia / o papel.
+    final contas = await _contas();
+    final chave = usuario.email.trim().toLowerCase();
+    final conta = contas[chave] as Map<String, dynamic>?;
+    if (conta != null) {
+      conta['usuario'] = usuario.toJson();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_chaveContas, jsonEncode(contas));
+    }
     await _salvarSessao(usuario);
     return usuario;
   }

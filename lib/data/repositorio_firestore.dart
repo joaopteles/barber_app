@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../features/auth/domain/auth_repository.dart';
 import 'models.dart';
 import 'repositorio.dart';
 
@@ -19,6 +22,7 @@ Map<String, dynamic> barbeariaParaMap(Barbearia b) => {
       'capaUrl': b.capaUrl,
       'antecedenciaCancelamentoHoras': b.antecedenciaCancelamentoHoras,
       'statusAssinatura': b.statusAssinatura.name,
+      'donoUid': b.donoUid,
     };
 
 Barbearia barbeariaDeMap(String id, Map<String, dynamic> m) => Barbearia(
@@ -39,6 +43,7 @@ Barbearia barbeariaDeMap(String id, Map<String, dynamic> m) => Barbearia(
         (s) => s.name == m['statusAssinatura'],
         orElse: () => StatusAssinatura.teste,
       ),
+      donoUid: m['donoUid'] as String?,
     );
 
 Map<String, dynamic> barbeiroParaMap(Barbeiro b) => {
@@ -110,11 +115,41 @@ Map<String, dynamic> agendamentoParaMap(Agendamento a) => {
       'servicoId': a.servicoId,
       'clienteNome': a.clienteNome,
       'clienteTelefone': a.clienteTelefone,
+      'clienteUid': a.clienteUid,
       'inicio': Timestamp.fromDate(a.inicio),
       'fim': Timestamp.fromDate(a.fim),
       'status': a.status.name,
       'manual': a.manual,
     };
+
+/// Ocupação pública do horário (feature 19): espelho do
+/// agendamento SEM nome, telefone ou uid, para qualquer visitante
+/// calcular horários livres sem ler agendamento de outro cliente.
+/// O id do documento é o mesmo do agendamento.
+Map<String, dynamic> ocupacaoParaMap(Agendamento a) => {
+      'barbeariaId': a.barbeariaId,
+      'barbeiroId': a.barbeiroId,
+      'servicoId': a.servicoId,
+      'inicio': Timestamp.fromDate(a.inicio),
+      'fim': Timestamp.fromDate(a.fim),
+      'status': a.status.name,
+    };
+
+/// Ocupação como agendamento "cego" (sem dados do cliente), só
+/// para a regra de horários livres/conflito.
+Agendamento ocupacaoDeMap(String id, Map<String, dynamic> m) => Agendamento(
+      id: id,
+      barbeariaId: m['barbeariaId'] as String? ?? '',
+      barbeiroId: m['barbeiroId'] as String? ?? '',
+      servicoId: m['servicoId'] as String? ?? '',
+      clienteNome: '',
+      inicio: (m['inicio'] as Timestamp).toDate(),
+      fim: (m['fim'] as Timestamp).toDate(),
+      status: StatusAgendamento.values.firstWhere(
+        (s) => s.name == m['status'],
+        orElse: () => StatusAgendamento.confirmado,
+      ),
+    );
 
 Agendamento agendamentoDeMap(String id, Map<String, dynamic> m) => Agendamento(
       id: id,
@@ -123,6 +158,7 @@ Agendamento agendamentoDeMap(String id, Map<String, dynamic> m) => Agendamento(
       servicoId: m['servicoId'] as String? ?? '',
       clienteNome: m['clienteNome'] as String? ?? '',
       clienteTelefone: m['clienteTelefone'] as String? ?? '',
+      clienteUid: m['clienteUid'] as String?,
       inicio: (m['inicio'] as Timestamp).toDate(),
       fim: (m['fim'] as Timestamp).toDate(),
       status: StatusAgendamento.values.firstWhere(
@@ -159,19 +195,35 @@ Avaliacao avaliacaoDeMap(String id, Map<String, dynamic> m) => Avaliacao(
 /// listeners. A interface síncrona das telas lê do cache; escritas
 /// vão para o Firestore (write-through) e o cache atualiza na hora.
 ///
-/// Se as regras ainda não foram publicadas (modo produção nega
-/// tudo), [carregar] lança e o main cai para o seed, com aviso na
-/// UI — o fluxo demo não quebra. Regras em firestore.rules.
-class RepositorioFirestore implements Repositorio {
+/// Agendamentos são privados (feature 19): o cache completo só tem
+/// os do cliente logado, os da barbearia do dono logado e os
+/// guardados neste aparelho. Horários livres vêm da coleção
+/// pública `ocupacoes` (sem nome/telefone/uid). Enquanto as regras
+/// antigas (leitura pública de agendamentos) estiverem publicadas,
+/// o modo legado mantém a lista completa para não liberar horário
+/// ocupado; ao publicar as regras novas e recarregar, entra o modo
+/// escopado. Regras em firestore.rules.
+class RepositorioFirestore extends Repositorio {
   RepositorioFirestore._(this._db);
 
   final FirebaseFirestore _db;
   final List<Barbearia> _barbearias = [];
   final List<Barbeiro> _barbeiros = [];
   final List<Servico> _servicos = [];
-  final List<Agendamento> _agendamentos = [];
+
+  /// Agendamentos completos visíveis para esta sessão.
+  final Map<String, Agendamento> _agendamentos = {};
+
+  /// Ocupações públicas (agendamentos "cegos", sem cliente).
+  final Map<String, Agendamento> _ocupacoes = {};
   final List<Avaliacao> _avaliacoes = [];
   final List<StreamSubscription<dynamic>> _assinaturas = [];
+  final List<StreamSubscription<dynamic>> _assinaturasPrivadas = [];
+  StreamSubscription<dynamic>? _assinaturaOcupacoes;
+  bool _ocupacoesNegadas = false;
+
+  /// Regras antigas ainda publicadas: leitura pública liberada.
+  bool _legadoPublico = false;
 
   /// Chamado quando dados remotos mudam (main liga no AppCubit).
   void Function()? aoMudar;
@@ -197,7 +249,6 @@ class RepositorioFirestore implements Repositorio {
       _db.collection('barbearias').get(),
       _db.collection('barbeiros').get(),
       _db.collection('servicos').get(),
-      _db.collection('agendamentos').get(),
     ]);
     _barbearias
       ..clear()
@@ -208,9 +259,35 @@ class RepositorioFirestore implements Repositorio {
     _servicos
       ..clear()
       ..addAll(resultados[2].docs.map((d) => servicoDeMap(d.id, d.data())));
-    _agendamentos
-      ..clear()
-      ..addAll(resultados[3].docs.map((d) => agendamentoDeMap(d.id, d.data())));
+    // Ocupações públicas: negadas enquanto as regras antigas
+    // estiverem publicadas — nesse caso o modo legado abaixo
+    // cobre os horários livres.
+    try {
+      final ocupacoes = await _db.collection('ocupacoes').get();
+      _ocupacoes
+        ..clear()
+        ..addEntries(ocupacoes.docs.map(
+          (d) => MapEntry(d.id, ocupacaoDeMap(d.id, d.data())),
+        ));
+    } catch (e) {
+      _ocupacoesNegadas = true;
+      ultimoErro = '$e';
+    }
+    // Legado: se listar todos os agendamentos ainda é permitido,
+    // as regras novas não foram publicadas. Mantém a lista
+    // completa (horários livres corretos) até a publicação.
+    try {
+      final todos = await _db.collection('agendamentos').get();
+      _legadoPublico = true;
+      _agendamentos
+        ..clear()
+        ..addEntries(todos.docs.map(
+          (d) => MapEntry(d.id, agendamentoDeMap(d.id, d.data())),
+        ));
+    } catch (e) {
+      _legadoPublico = false;
+      ultimoErro = '$e';
+    }
     // Avaliações: se as regras novas ainda não foram publicadas
     // nos consoles, a coleção é negada — o app segue sem notas
     // em vez de cair inteiro para o modo demo.
@@ -276,8 +353,172 @@ class RepositorioFirestore implements Repositorio {
     ouvir('barbearias', _barbearias, barbeariaDeMap);
     ouvir('barbeiros', _barbeiros, barbeiroDeMap);
     ouvir('servicos', _servicos, servicoDeMap);
-    ouvir('agendamentos', _agendamentos, agendamentoDeMap);
     ouvir('avaliacoes', _avaliacoes, avaliacaoDeMap);
+    _escutarOcupacoes();
+    if (_legadoPublico) {
+      _assinaturas.add(
+        _db.collection('agendamentos').snapshots().listen(
+          (snap) {
+            _agendamentos
+              ..clear()
+              ..addEntries(snap.docs.map(
+                (d) => MapEntry(d.id, agendamentoDeMap(d.id, d.data())),
+              ));
+            aoMudar?.call();
+          },
+          onError: (Object e) {
+            // Regras novas publicadas com o app aberto: sai do
+            // legado e passa a depender das ocupações/escopo.
+            _legadoPublico = false;
+            ultimoErro = '$e';
+            _escutarOcupacoes(forcar: true);
+          },
+        ),
+      );
+    }
+  }
+
+  void _escutarOcupacoes({bool forcar = false}) {
+    if (_assinaturaOcupacoes != null && !forcar) return;
+    _assinaturaOcupacoes?.cancel();
+    _assinaturaOcupacoes = _db.collection('ocupacoes').snapshots().listen(
+      (snap) {
+        _ocupacoesNegadas = false;
+        _ocupacoes
+          ..clear()
+          ..addEntries(snap.docs.map(
+            (d) => MapEntry(d.id, ocupacaoDeMap(d.id, d.data())),
+          ));
+        aoMudar?.call();
+      },
+      onError: (Object e) {
+        _ocupacoesNegadas = true;
+        ultimoErro = '$e';
+      },
+    );
+  }
+
+  /// Carrega só os agendamentos que [usuario] pode ver e os
+  /// guardados neste aparelho; cancela listeners da sessão
+  /// anterior. Também faz backfill das ocupações dos
+  /// agendamentos visíveis (antigos, criados antes da feature).
+  @override
+  Future<void> sincronizarUsuario(
+    Usuario? usuario, {
+    List<String> agendamentosLocaisIds = const [],
+  }) async {
+    if (_ocupacoesNegadas) _escutarOcupacoes(forcar: true);
+    for (final assinatura in _assinaturasPrivadas) {
+      await assinatura.cancel();
+    }
+    _assinaturasPrivadas.clear();
+    if (_legadoPublico) return;
+
+    // Sem o legado, o cache completo é só desta sessão.
+    _agendamentos.clear();
+
+    void ouvirConsulta(Query<Map<String, dynamic>> consulta) {
+      _assinaturasPrivadas.add(
+        consulta.snapshots().listen(
+          (snap) {
+            for (final d in snap.docs) {
+              _agendamentos[d.id] = agendamentoDeMap(d.id, d.data());
+            }
+            _backfillOcupacoes();
+            aoMudar?.call();
+          },
+          onError: (Object e) {
+            ultimoErro = '$e';
+          },
+        ),
+      );
+    }
+
+    if (usuario != null) {
+      ouvirConsulta(
+        _db
+            .collection('agendamentos')
+            .where('clienteUid', isEqualTo: usuario.id),
+      );
+      if (usuario.ehDono) {
+        ouvirConsulta(
+          _db
+              .collection('agendamentos')
+              .where('barbeariaId', isEqualTo: usuario.barbeariaId),
+        );
+      }
+    }
+    // Agendamentos deste aparelho (sem conta ou de sessão
+    // anterior): busca um a um pelo id guardado. Só entra no
+    // cache se for sem conta, do usuário atual ou da barbearia
+    // dele — id de outra conta não vaza neste aparelho.
+    for (final id in agendamentosLocaisIds) {
+      try {
+        final doc = await _db.collection('agendamentos').doc(id).get();
+        if (!doc.exists) continue;
+        final ag = agendamentoDeMap(doc.id, doc.data() ?? {});
+        final visivel = ag.clienteUid == null ||
+            ag.clienteUid == usuario?.id ||
+            (usuario?.ehDono == true && ag.barbeariaId == usuario?.barbeariaId);
+        if (visivel) _agendamentos[ag.id] = ag;
+      } catch (e) {
+        ultimoErro = '$e';
+      }
+    }
+    _backfillOcupacoes();
+    aoMudar?.call();
+  }
+
+  /// Grava a ocupação pública dos agendamentos visíveis que
+  /// ainda não têm uma (criados antes da feature 19). As regras
+  /// conferem a ocupação contra o agendamento, então isto não
+  /// cria bloqueio falso. Falha em silêncio nas regras antigas.
+  void _backfillOcupacoes() {
+    final faltando = _agendamentos.values
+        .where((a) => !_ocupacoes.containsKey(a.id))
+        .toList();
+    if (faltando.isEmpty) return;
+    final lote = _db.batch();
+    for (final ag in faltando) {
+      _ocupacoes[ag.id] = ocupacaoDeMap(ag.id, ocupacaoParaMap(ag));
+      lote.set(
+        _db.collection('ocupacoes').doc(ag.id),
+        ocupacaoParaMap(ag),
+      );
+    }
+    lote.commit().catchError((Object e) {
+      ultimoErro = '$e';
+    });
+  }
+
+  @override
+  Future<int> vincularAgendamentosLocais({
+    required String clienteUid,
+    required String telefone,
+    required List<String> agendamentosLocaisIds,
+  }) async {
+    final digitos = telefone.replaceAll(RegExp(r'\D'), '');
+    if (digitos.isEmpty) return 0;
+    var vinculados = 0;
+    for (final id in agendamentosLocaisIds) {
+      try {
+        final ref = _db.collection('agendamentos').doc(id);
+        final doc = await ref.get();
+        if (!doc.exists) continue;
+        final ag = agendamentoDeMap(doc.id, doc.data() ?? {});
+        if (ag.clienteUid != null) continue;
+        if (ag.clienteTelefone.replaceAll(RegExp(r'\D'), '') != digitos) {
+          continue;
+        }
+        await ref.update({'clienteUid': clienteUid});
+        _agendamentos[ag.id] = ag.copyWith(clienteUid: clienteUid);
+        vinculados++;
+      } catch (e) {
+        ultimoErro = '$e';
+      }
+    }
+    if (vinculados > 0) aoMudar?.call();
+    return vinculados;
   }
 
   void _gravar(String colecao, String id, Map<String, dynamic> dados) {
@@ -288,6 +529,15 @@ class RepositorioFirestore implements Repositorio {
 
   String _novoId(String prefixo) =>
       '$prefixo${DateTime.now().microsecondsSinceEpoch}';
+
+  /// Id de agendamento imprevisível: quem agenda sem conta acessa
+  /// o próprio agendamento pelo id guardado no aparelho, então o
+  /// id funciona como chave e não pode ser adivinhável por hora.
+  String _novoIdAgendamento() {
+    final aleatorio = Random.secure();
+    final bytes = List<int>.generate(16, (_) => aleatorio.nextInt(256));
+    return 'ag${base64Url.encode(bytes).replaceAll('=', '')}';
+  }
 
   @override
   List<Barbearia> barbearias() => List.unmodifiable(_barbearias);
@@ -304,9 +554,24 @@ class RepositorioFirestore implements Repositorio {
   List<Servico> servicos(String barbeariaId) =>
       _servicos.where((s) => s.barbeariaId == barbeariaId).toList();
 
+  /// Ocupações públicas + agendamentos completos visíveis, sem
+  /// duplicar: o completo (com cliente) vence a ocupação cega.
+  /// Horários livres enxergam tudo; nome/telefone só de quem a
+  /// sessão pode ver.
   @override
-  List<Agendamento> agendamentos(String barbeariaId) =>
-      _agendamentos.where((a) => a.barbeariaId == barbeariaId).toList()
+  List<Agendamento> agendamentos(String barbeariaId) {
+    final porId = <String, Agendamento>{
+      for (final a in _ocupacoes.values)
+        if (a.barbeariaId == barbeariaId) a.id: a,
+      for (final a in _agendamentos.values)
+        if (a.barbeariaId == barbeariaId) a.id: a,
+    };
+    return porId.values.toList()..sort((a, b) => a.inicio.compareTo(b.inicio));
+  }
+
+  @override
+  List<Agendamento> agendamentosDoCliente(String clienteUid) =>
+      _agendamentos.values.where((a) => a.clienteUid == clienteUid).toList()
         ..sort((a, b) => a.inicio.compareTo(b.inicio));
 
   @override
@@ -318,21 +583,33 @@ class RepositorioFirestore implements Repositorio {
     required DateTime inicio,
     required int duracaoMinutos,
     String clienteTelefone = '',
+    String? clienteUid,
     bool manual = false,
   }) {
     final ag = Agendamento(
-      id: _novoId('ag'),
+      id: _novoIdAgendamento(),
       barbeariaId: barbeariaId,
       barbeiroId: barbeiroId,
       servicoId: servicoId,
       clienteNome: clienteNome,
       clienteTelefone: clienteTelefone,
+      clienteUid: clienteUid,
       inicio: inicio,
       fim: inicio.add(Duration(minutes: duracaoMinutos)),
       manual: manual,
     );
-    _agendamentos.add(ag);
-    _gravar('agendamentos', ag.id, agendamentoParaMap(ag));
+    _agendamentos[ag.id] = ag;
+    _ocupacoes[ag.id] = ocupacaoDeMap(ag.id, ocupacaoParaMap(ag));
+    // Agendamento + ocupação pública na mesma escrita. Nas regras
+    // antigas a ocupação é negada e o lote inteiro falha: nesse
+    // caso grava só o agendamento, como antes da feature.
+    final lote = _db.batch()
+      ..set(_db.collection('agendamentos').doc(ag.id), agendamentoParaMap(ag))
+      ..set(_db.collection('ocupacoes').doc(ag.id), ocupacaoParaMap(ag));
+    lote.commit().catchError((Object e) {
+      ultimoErro = '$e';
+      _gravar('agendamentos', ag.id, agendamentoParaMap(ag));
+    });
     return ag;
   }
 
@@ -389,15 +666,28 @@ class RepositorioFirestore implements Repositorio {
 
   @override
   void cancelarAgendamento(String agendamentoId) {
-    final i = _agendamentos.indexWhere((a) => a.id == agendamentoId);
-    if (i >= 0) {
-      _agendamentos[i] =
-          _agendamentos[i].copyWith(status: StatusAgendamento.cancelado);
+    final atual = _agendamentos[agendamentoId] ?? _ocupacoes[agendamentoId];
+    if (atual == null) return;
+    final cancelado = atual.copyWith(status: StatusAgendamento.cancelado);
+    if (_agendamentos.containsKey(agendamentoId)) {
+      _agendamentos[agendamentoId] = cancelado;
+    }
+    _ocupacoes[agendamentoId] =
+        ocupacaoDeMap(agendamentoId, ocupacaoParaMap(cancelado));
+    // Status nos dois documentos na mesma escrita; nas regras
+    // antigas a ocupação é negada e cai para o update simples.
+    final lote = _db.batch()
+      ..update(_db.collection('agendamentos').doc(agendamentoId),
+          {'status': StatusAgendamento.cancelado.name})
+      ..set(_db.collection('ocupacoes').doc(agendamentoId),
+          ocupacaoParaMap(cancelado));
+    lote.commit().catchError((Object e) {
+      ultimoErro = '$e';
       _db.collection('agendamentos').doc(agendamentoId).update(
           {'status': StatusAgendamento.cancelado.name}).catchError((Object e) {
         ultimoErro = '$e';
       });
-    }
+    });
   }
 
   @override
@@ -480,6 +770,7 @@ class RepositorioFirestore implements Repositorio {
   Barbearia criarBarbearia({
     required String nomeBarbearia,
     required String nomeDono,
+    String? donoUid,
   }) {
     // Reaproveita a lógica de slug/serviços padrão do seed sobre um
     // repositório temporário e grava o resultado no Firestore.
@@ -487,6 +778,7 @@ class RepositorioFirestore implements Repositorio {
     final criada = temporario.criarBarbearia(
       nomeBarbearia: nomeBarbearia,
       nomeDono: nomeDono,
+      donoUid: donoUid,
     );
     final barbearia = Barbearia(
       id: _novoId('b'),
@@ -499,9 +791,9 @@ class RepositorioFirestore implements Repositorio {
       endereco: criada.endereco,
       descricao: criada.descricao,
       capaUrl: criada.capaUrl,
+      donoUid: donoUid,
     );
     _barbearias.add(barbearia);
-    _gravar('barbearias', barbearia.id, barbeariaParaMap(barbearia));
     final dono = Barbeiro(
       id: _novoId('bar'),
       barbeariaId: barbearia.id,
@@ -510,7 +802,7 @@ class RepositorioFirestore implements Repositorio {
       jornada: jornadaPadrao(),
     );
     _barbeiros.add(dono);
-    _gravar('barbeiros', dono.id, barbeiroParaMap(dono));
+    final servicosNovos = <Servico>[];
     for (final s in temporario.servicos(criada.id)) {
       final servico = Servico(
         id: _novoId('s'),
@@ -520,8 +812,23 @@ class RepositorioFirestore implements Repositorio {
         preco: s.preco,
       );
       _servicos.add(servico);
-      _gravar('servicos', servico.id, servicoParaMap(servico));
+      servicosNovos.add(servico);
     }
+    // Barbearia primeiro: as regras só deixam criar barbeiro/
+    // serviço de barbearia cujo donoUid é o usuário logado (ou
+    // já vinculada ao perfil dele).
+    _db
+        .collection('barbearias')
+        .doc(barbearia.id)
+        .set(barbeariaParaMap(barbearia))
+        .then((_) {
+      _gravar('barbeiros', dono.id, barbeiroParaMap(dono));
+      for (final servico in servicosNovos) {
+        _gravar('servicos', servico.id, servicoParaMap(servico));
+      }
+    }).catchError((Object e) {
+      ultimoErro = '$e';
+    });
     return barbearia;
   }
 }
