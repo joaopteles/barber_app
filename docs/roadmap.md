@@ -58,7 +58,7 @@ Dentro da antecedência configurada pelo dono; fora dela, só falando com a barb
 
 **Aceite:** cancelar dentro do prazo libera o horário; fora do prazo, a ação é bloqueada com mensagem clara do motivo.
 
-### 8. Agendamento manual
+### 8. Agendamento manual ✅
 Dono/barbeiro lança agendamento de cliente sem conta (nome + telefone).
 
 **Aceite:** agendamento manual ocupa o horário igual ao do cliente e aparece na agenda com origem identificada.

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rente/data/models.dart';
+import 'package:rente/data/repositorio.dart';
 import 'package:rente/features/agendamento/domain/agenda.dart';
 
 void main() {
@@ -100,6 +101,46 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  test('agendamento manual ocupa o horário e cancelar libera', () {
+    final repo = RepositorioSeed();
+    final barbeiroSeed = repo.barbeiros('b1').first;
+    final servicoSeed = repo.servicos('b1').first;
+    // Próxima segunda, 9h: dentro da jornada padrão, sem seed.
+    var dia = DateTime.now().add(const Duration(days: 1));
+    while (dia.weekday != DateTime.monday) {
+      dia = dia.add(const Duration(days: 1));
+    }
+    final inicio = DateTime(dia.year, dia.month, dia.day, 9);
+    List<DateTime> livres() => horariosLivres(
+          barbeiro: barbeiroSeed,
+          servico: servicoSeed,
+          dia: dia,
+          agendamentos: repo.agendamentos('b1'),
+        );
+    expect(livres(), contains(inicio));
+
+    final manual = repo.criarAgendamento(
+      barbeariaId: 'b1',
+      barbeiroId: barbeiroSeed.id,
+      servicoId: servicoSeed.id,
+      clienteNome: 'Cliente Balcão',
+      clienteTelefone: '(31) 99999-0000',
+      inicio: inicio,
+      duracaoMinutos: servicoSeed.duracaoMinutos,
+      manual: true,
+    );
+    expect(manual.manual, isTrue);
+    expect(livres(), isNot(contains(inicio)));
+    // Conflito parcial também some dos livres do cliente.
+    expect(
+      livres(),
+      isNot(contains(inicio.add(const Duration(minutes: 10)))),
+    );
+
+    repo.cancelarAgendamento(manual.id);
+    expect(livres(), contains(inicio));
   });
 
   test('preço da assinatura sobe por barbeiro adicional', () {

@@ -312,6 +312,83 @@ void main() {
     expect(find.byTooltip('Excluir Barba'), findsNothing);
   });
 
+  testWidgets('hoje: novo agendamento manual pelo modal', (tester) async {
+    _telaAlta(tester);
+    await tester.pumpWidget(_appDono(const GestaoPage()));
+    await tester.pump();
+    await tester.tap(find.text('Novo agendamento'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nome do cliente'), findsOneWidget);
+    expect(find.text('WhatsApp com DDD'), findsOneWidget);
+    expect(find.text('Serviço'), findsOneWidget);
+    expect(find.text('Barbeiro'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nome do cliente'),
+      'Cliente Balcão',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'WhatsApp com DDD'),
+      '31999990000',
+    );
+    // Amanhã (2º chip de dia) e primeiro horário livre dele.
+    await tester.tap(find.byType(ChoiceChip).at(1));
+    await tester.pumpAndSettle();
+    final horarios = find.byType(ChoiceChip);
+    expect(horarios, findsWidgets);
+    await tester.ensureVisible(horarios.at(14));
+    await tester.tap(horarios.at(14));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Agendamento criado.'), findsOneWidget);
+  });
+
+  testWidgets('hoje: selo Manual e cancelar pelo dono libera', (tester) async {
+    _telaAlta(tester);
+    final repo = RepositorioSeed();
+    final agora = DateTime.now();
+    final manual = repo.criarAgendamento(
+      barbeariaId: 'b1',
+      barbeiroId: 'bar1',
+      servicoId: 's1',
+      clienteNome: 'Cliente Manual',
+      clienteTelefone: '(31) 99999-0000',
+      inicio: DateTime(agora.year, agora.month, agora.day, 18),
+      duracaoMinutos: 30,
+      manual: true,
+    );
+    final cubit = AppCubit(repo, AuthRepositoryFake());
+    cubit.entrar(AuthRepositoryFake.emailDemo, AuthRepositoryFake.senhaDemo);
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: cubit,
+        child: MaterialApp(
+          theme: renteTheme(),
+          home: const GestaoPage(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('Cliente Manual'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Manual'), findsOneWidget);
+    await tester.tap(
+      find.byTooltip('Cancelar agendamento de Cliente Manual'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Cancelar agendamento'), findsWidgets);
+    await tester.tap(find.text('Cancelar agendamento').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Cliente Manual'), findsNothing);
+    expect(
+      repo.agendamentos('b1').firstWhere((a) => a.id == manual.id).status.name,
+      'cancelado',
+    );
+  });
+
   testWidgets('aba Meu link mostra o link público e copiar', (tester) async {
     _telaAlta(tester);
     await tester.pumpWidget(_appDono(const GestaoPage()));

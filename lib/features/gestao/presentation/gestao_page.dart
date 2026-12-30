@@ -12,6 +12,8 @@ import '../../../core/design_system/widgets.dart';
 import '../../../core/env.dart';
 import '../../../data/models.dart';
 import '../../../data/repositorio.dart';
+import '../../agendamento/domain/agenda.dart';
+import '../../auth/domain/auth_repository.dart';
 import '../../barbearias/presentation/barbearia_page.dart';
 
 /// Área do dono: painel do dia, link da barbearia e gestão.
@@ -90,6 +92,36 @@ class _PainelDia extends StatelessWidget {
   const _PainelDia({required this.barbearia});
   final Barbearia barbearia;
 
+  Future<void> _confirmarCancelar(
+    BuildContext context,
+    Agendamento agendamento,
+  ) async {
+    final cubit = context.read<AppCubit>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => ModalRente(
+        titulo: 'Cancelar agendamento',
+        rotuloPrincipal: 'Cancelar agendamento',
+        principalPerigoso: true,
+        onPrincipal: () => Navigator.of(context).pop(true),
+        conteudo: Text(
+          '${agendamento.clienteNome} · '
+          '${formatarDataLonga(agendamento.inicio)} às '
+          '${formatarHora(agendamento.inicio)}',
+        ),
+      ),
+    );
+    if (ok == true) {
+      cubit.repo.cancelarAgendamento(agendamento.id);
+      cubit.recarregar();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Agendamento cancelado.')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final repo = context.watch<AppCubit>().repo;
@@ -136,6 +168,22 @@ class _PainelDia extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        FilledButton.icon(
+          icon: const Icon(Icons.event_available),
+          label: const Text('Novo agendamento'),
+          onPressed: () async {
+            final criado = await showDialog<bool>(
+              context: context,
+              builder: (_) => _ModalAgendamentoManual(barbearia: barbearia),
+            );
+            if (criado == true && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Agendamento criado.')),
+              );
+            }
+          },
         ),
         if (proximo != null) ...[
           const SecaoTitulo('Próximo cliente'),
@@ -217,18 +265,40 @@ class _PainelDia extends StatelessWidget {
                   formatarHora(a.inicio),
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
-                title: Text(a.clienteNome),
+                title: Row(
+                  children: [
+                    Flexible(child: Text(a.clienteNome)),
+                    if (a.manual) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      const Chip(
+                        label: Text('Manual'),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ],
+                  ],
+                ),
                 subtitle: Text(
                   '${servicos.where((s) => s.id == a.servicoId).primeiroOuNulo?.nome ?? ''}'
-                  '${a.manual ? ' · manual' : ''}',
+                  '${a.clienteTelefone.isEmpty ? '' : ' · ${a.clienteTelefone}'}',
                 ),
-                trailing: Text(
-                  formatarPreco(servicos
-                          .where((s) => s.id == a.servicoId)
-                          .primeiroOuNulo
-                          ?.preco ??
-                      0),
-                  style: const TextStyle(color: AppColors.ambar),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      formatarPreco(servicos
+                              .where((s) => s.id == a.servicoId)
+                              .primeiroOuNulo
+                              ?.preco ??
+                          0),
+                      style: const TextStyle(color: AppColors.ambar),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.event_busy, color: AppColors.erro),
+                      tooltip: 'Cancelar agendamento de ${a.clienteNome}',
+                      onPressed: () => _confirmarCancelar(context, a),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -911,6 +981,239 @@ class _ModalCancelamentoState extends State<_ModalCancelamento> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Agendamento manual (feature 8): dono/barbeiro lança cliente
+/// sem conta — nome + WhatsApp, serviço, barbeiro, dia e horário
+/// livre pela mesma regra do fluxo do cliente ([horariosLivres]).
+/// Ocupa o horário e aparece na agenda com selo "Manual".
+class _ModalAgendamentoManual extends StatefulWidget {
+  const _ModalAgendamentoManual({required this.barbearia});
+  final Barbearia barbearia;
+
+  @override
+  State<_ModalAgendamentoManual> createState() =>
+      _ModalAgendamentoManualState();
+}
+
+class _ModalAgendamentoManualState extends State<_ModalAgendamentoManual> {
+  final _nome = TextEditingController();
+  final _telefone = TextEditingController();
+  Servico? _servico;
+  Barbeiro? _barbeiro;
+  DateTime _dia = DateTime.now();
+  DateTime? _horario;
+  String? _erro;
+
+  @override
+  void dispose() {
+    _nome.dispose();
+    _telefone.dispose();
+    super.dispose();
+  }
+
+  void _salvar() {
+    final erro = validarIdentificacao(
+      nome: _nome.text,
+      telefone: _telefone.text,
+    );
+    if (erro != null) {
+      setState(() => _erro = erro.replaceAll('seu nome', 'o nome do cliente'));
+      return;
+    }
+    if (_servico == null || _barbeiro == null) {
+      setState(() => _erro = 'Escolha serviço e barbeiro.');
+      return;
+    }
+    if (_horario == null) {
+      setState(() => _erro = 'Escolha um horário livre.');
+      return;
+    }
+    final cubit = context.read<AppCubit>();
+    final repo = cubit.repo;
+    // Reconfere na hora de salvar: horário ocupado ou fora da
+    // jornada não entra, igual ao fluxo do cliente.
+    final livres = horariosLivres(
+      barbeiro: _barbeiro!,
+      servico: _servico!,
+      dia: _horario!,
+      agendamentos: repo.agendamentos(widget.barbearia.id),
+    );
+    if (!livres.contains(_horario)) {
+      setState(() {
+        _horario = null;
+        _erro = 'Esse horário não está mais livre. Escolha outro.';
+      });
+      return;
+    }
+    repo.criarAgendamento(
+      barbeariaId: widget.barbearia.id,
+      barbeiroId: _barbeiro!.id,
+      servicoId: _servico!.id,
+      clienteNome: _nome.text.trim(),
+      clienteTelefone: _telefone.text.trim(),
+      inicio: _horario!,
+      duracaoMinutos: _servico!.duracaoMinutos,
+      manual: true,
+    );
+    cubit.recarregar();
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = context.read<AppCubit>().repo;
+    final servicos = repo.servicos(widget.barbearia.id);
+    final equipe = repo.barbeiros(widget.barbearia.id);
+    _servico ??= servicos.primeiroOuNulo;
+    _barbeiro ??= equipe.primeiroOuNulo;
+    final livres = (_servico == null || _barbeiro == null)
+        ? <DateTime>[]
+        : horariosLivres(
+            barbeiro: _barbeiro!,
+            servico: _servico!,
+            dia: _dia,
+            agendamentos: repo.agendamentos(widget.barbearia.id),
+          );
+
+    return ModalRente(
+      titulo: 'Novo agendamento',
+      rotuloPrincipal: 'Agendar',
+      onPrincipal: _salvar,
+      conteudo: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _nome,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Nome do cliente',
+              prefixIcon: Icon(Icons.person),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _telefone,
+            keyboardType: TextInputType.phone,
+            inputFormatters: [_MascaraTelefoneGestao()],
+            decoration: const InputDecoration(
+              labelText: 'WhatsApp com DDD',
+              hintText: '(31) 99999-9999',
+              prefixIcon: Icon(Icons.phone),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          DropdownButtonFormField<Servico>(
+            initialValue: _servico,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Serviço',
+              prefixIcon: Icon(Icons.content_cut),
+            ),
+            items: [
+              for (final s in servicos)
+                DropdownMenuItem(
+                  value: s,
+                  child: Text(
+                    '${s.nome} · ${s.duracaoMinutos} min · '
+                    '${formatarPreco(s.preco)}',
+                  ),
+                ),
+            ],
+            onChanged: (s) => setState(() {
+              _servico = s;
+              _horario = null;
+            }),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          DropdownButtonFormField<Barbeiro>(
+            initialValue: _barbeiro,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Barbeiro',
+              prefixIcon: Icon(Icons.groups),
+            ),
+            items: [
+              for (final b in equipe)
+                DropdownMenuItem(value: b, child: Text(b.nome)),
+            ],
+            onChanged: (b) => setState(() {
+              _barbeiro = b;
+              _horario = null;
+            }),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            height: 56,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: 14,
+              itemBuilder: (context, i) {
+                final dia = DateTime.now().add(Duration(days: i));
+                final selecionado = dia.year == _dia.year &&
+                    dia.month == _dia.month &&
+                    dia.day == _dia.day;
+                return Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                  child: ChoiceChip(
+                    label: Text(
+                      i == 0
+                          ? 'Hoje ${dia.day}/${dia.month}'
+                          : '${formatarData(dia)} ${dia.day}/${dia.month}',
+                    ),
+                    selected: selecionado,
+                    onSelected: (_) => setState(() {
+                      _dia = dia;
+                      _horario = null;
+                    }),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (livres.isEmpty)
+            const Text(
+              'Sem horários neste dia.',
+              style: TextStyle(color: AppColors.cinza),
+            )
+          else
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final h in livres)
+                  ChoiceChip(
+                    label: Text(formatarHora(h)),
+                    selected: _horario == h,
+                    onSelected: (_) => setState(() => _horario = h),
+                  ),
+              ],
+            ),
+          if (_erro != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(_erro!, style: const TextStyle(color: AppColors.erro)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MascaraTelefoneGestao extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final texto = mascararTelefone(newValue.text);
+    return TextEditingValue(
+      text: texto,
+      selection: TextSelection.collapsed(offset: texto.length),
     );
   }
 }
