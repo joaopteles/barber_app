@@ -45,6 +45,8 @@ Perfil de quem fez login (implementado; coleção `users`). Cliente tem conta op
 | `bairro` / `cidade` | string | Exibidos na lista pública e usados na busca |
 | `latitude` / `longitude` | number? | Coordenadas públicas informadas pelo dono na gestão (feature 21), para ordenar a lista por proximidade e abrir o mapa (OpenStreetMap). Nulas = sem localização: aparece depois das com distância. Regras validam faixa (-90..90 / -180..180) e exigem as duas juntas ou as duas nulas |
 | `telefone` | string | |
+| `funcionamento` | map? | Horários por dia da semana (feature 22): chave `"1"`–`"7"` (segunda a domingo), valor lista de `{inicio, fim}` em minutos desde a meia-noite; dia ausente/vazio = fechado. Ausente no documento = padrão seg a sex 9h–12h/13h–19h, sábado 8h–16h, domingo fechado. Leitura pública, escrita só do dono |
+| `excecoesHorario` | map? | Exceções por data `aaaa-mm-dd` (feature 22): `{tipo: fechado\|especial\|aberto, intervalos, motivo}`. Feriado fechado/aberto registra a decisão do dono; especial usa os intervalos daquele dia. Feriados nacionais vêm da BrasilAPI no app (cache local), não são gravados até o dono decidir; estadual/municipal é exceção manual |
 | `donoUid` | string? | `uid` do dono que criou (feature 19); nulo nas demo/legadas. As regras usam para impedir vincular perfil à barbearia de outra pessoa |
 | `slug` | string | Para o link compartilhável (ex.: `https://joaopteles.github.io/barber_app/#/b/barbearia-do-ze`; domínio próprio é placeholder futuro — `navalha.app` é de outra empresa, não usar). Único |
 | `antecedenciaCancelamentoMin` | int | Antecedência mínima p/ cliente cancelar/remarcar, configurável pelo dono. Ex.: `120` = 2h |

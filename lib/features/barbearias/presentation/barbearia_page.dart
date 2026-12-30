@@ -60,7 +60,7 @@ class BarbeariaPage extends StatelessWidget {
     final equipe = repo.barbeiros(barbearia.id);
     final avaliacoes = repo.avaliacoes(barbearia.id);
     final resumo = resumoBarbearia(avaliacoes);
-    final aberto = barbeariaAberta(equipe);
+    final aberto = barbeariaAberta(equipe, barbearia: barbearia);
     // Atalho de gestão só para o dono desta barbearia: visitante e
     // dono de outra não veem o botão na página pública.
     final ehDono = cubit.state.usuario?.barbeariaId == barbearia.id;

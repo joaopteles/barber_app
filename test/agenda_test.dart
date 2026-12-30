@@ -143,8 +143,7 @@ void main() {
     expect(livres(), contains(inicio));
   });
 
-  test('manual no passado: aceito sem conflito, bloqueado com conflito',
-      () {
+  test('manual no passado: aceito sem conflito, bloqueado com conflito', () {
     // Agora é 11h da segunda: 9h já passou.
     final agora = DateTime(2026, 1, 5, 11);
     List<DateTime> livresCliente(List<Agendamento> ags) => horariosLivres(

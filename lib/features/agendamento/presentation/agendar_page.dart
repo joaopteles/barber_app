@@ -71,12 +71,13 @@ class _AgendarPageState extends State<AgendarPage> {
     final livres = _servico == null
         ? <DateTime>[]
         : _qualquerUm
-            ? _horariosQualquerUm(equipe, _servico!, agendamentos)
+            ? _horariosQualquerUm(equipe, _servico!, agendamentos, barbearia)
             : horariosLivres(
                 barbeiro: _barbeiro!,
                 servico: _servico!,
                 dia: _dia,
                 agendamentos: agendamentos,
+                barbearia: barbearia,
               );
 
     return Scaffold(
@@ -201,10 +202,14 @@ class _AgendarPageState extends State<AgendarPage> {
             ),
             const SizedBox(height: AppSpacing.md),
             if (livres.isEmpty)
-              const Card(
+              Card(
                 child: ListTile(
-                  leading: Icon(Icons.event_busy, color: AppColors.cinza),
-                  title: Text('Sem horários neste dia'),
+                  leading: const Icon(Icons.event_busy, color: AppColors.cinza),
+                  title: Text(
+                    barbearia.intervalosNoDia(_dia).isEmpty
+                        ? 'Fechado neste dia'
+                        : 'Sem horários neste dia',
+                  ),
                 ),
               )
             else
@@ -280,6 +285,7 @@ class _AgendarPageState extends State<AgendarPage> {
     List<Barbeiro> equipe,
     Servico servico,
     List<Agendamento> agendamentos,
+    Barbearia barbearia,
   ) {
     final todos = <DateTime>{};
     for (final b in equipe) {
@@ -288,6 +294,7 @@ class _AgendarPageState extends State<AgendarPage> {
         servico: servico,
         dia: _dia,
         agendamentos: agendamentos,
+        barbearia: barbearia,
       ));
     }
     return todos.toList()..sort();
@@ -320,6 +327,7 @@ class _AgendarPageState extends State<AgendarPage> {
           servico: servico,
           dia: horario,
           agendamentos: repo.agendamentos(widget.barbeariaId),
+          barbearia: barbearia,
         );
         if (livres.contains(horario)) {
           escolhido = b;

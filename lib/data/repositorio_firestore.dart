@@ -120,6 +120,8 @@ Barbearia barbeariaDeMap(String id, Map<String, dynamic> m) => Barbearia(
       latitude: (m['latitude'] as num?)?.toDouble() ?? _coordenadasDemo[id]?.$1,
       longitude:
           (m['longitude'] as num?)?.toDouble() ?? _coordenadasDemo[id]?.$2,
+      funcionamento: _funcionamentoDe(m['funcionamento']),
+      excecoesHorario: _excecoesDe(m['excecoesHorario']),
     );
 
 Map<String, dynamic> barbeiroParaMap(Barbeiro b) => {

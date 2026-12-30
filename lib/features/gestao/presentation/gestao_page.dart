@@ -598,7 +598,29 @@ class _Gestao extends StatelessWidget {
           ),
         ),
         const SecaoTitulo('Horários'),
-        SecaoHorarios(barbearia: barbearia),
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.schedule, color: AppColors.ambar),
+            title: Text(
+              'Hoje: ${resumoIntervalos(barbearia.intervalosNoDia(DateTime.now()))}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text(
+              'Funcionamento da semana, feriados e dias fechados',
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                ),
+                child: SecaoHorarios(barbearia: barbearia),
+              ),
+            ],
+          ),
+        ),
         const SecaoTitulo('Equipe'),
         GradeResponsiva(filhos: [
           for (final b in equipe)
