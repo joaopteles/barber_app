@@ -181,6 +181,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Gestão'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Ajustes'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Ajustes'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(

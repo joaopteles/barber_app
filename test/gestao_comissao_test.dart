@@ -63,16 +63,14 @@ void main() {
 
   test('novo barbeiro nasce com a comissão escolhida, limitada a 0–100', () {
     final repo = RepositorioSeed();
-    final novo =
-        repo.adicionarBarbeiro('b1', 'Novo', comissaoPercentual: 35);
+    final novo = repo.adicionarBarbeiro('b1', 'Novo', comissaoPercentual: 35);
     expect(novo.comissaoPercentual, 35);
     final exagerado =
         repo.adicionarBarbeiro('b1', 'Exagerado', comissaoPercentual: 150);
     expect(exagerado.comissaoPercentual, 100);
   });
 
-  testWidgets('gestão dividida em sub-abas, uma seção por vez',
-      (tester) async {
+  testWidgets('gestão dividida em sub-abas, uma seção por vez', (tester) async {
     _telaAlta(tester);
     await tester.pumpWidget(_appDono(RepositorioSeed()));
     await tester.pump();
@@ -89,15 +87,17 @@ void main() {
     expect(find.text('Adicionar serviço'), findsOneWidget);
     expect(find.text('Rafael Souza'), findsNothing);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Horários'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Horários da barbearia'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Hoje:'), findsOneWidget);
+    expect(find.textContaining('Barbearia hoje:'), findsOneWidget);
     expect(find.text('Adicionar serviço'), findsNothing);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Avaliações'));
     await tester.pumpAndSettle();
     expect(find.text('AVALIAÇÕES'), findsOneWidget);
 
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Ajustes'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Ajustes'));
     await tester.pumpAndSettle();
     expect(find.text('LOCALIZAÇÃO'), findsOneWidget);

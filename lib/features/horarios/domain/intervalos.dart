@@ -124,3 +124,20 @@ List<(int, int)> intervalosDeBruto(Object? bruto) {
   }
   return const [];
 }
+
+/// A jornada do barbeiro tem algum trecho fora do funcionamento
+/// da barbearia? Esse trecho não aparece para o cliente agendar
+/// (a grade é a interseção dos dois), então a gestão avisa.
+bool jornadaForaDoFuncionamento(
+  Map<int, List<(int, int)>> jornada,
+  Map<int, List<(int, int)>> funcionamento,
+) {
+  for (var dia = 1; dia <= 7; dia++) {
+    final abertos = normalizarIntervalos(funcionamento[dia] ?? const []);
+    for (final turno in normalizarIntervalos(jornada[dia] ?? const [])) {
+      final dentro = abertos.any((a) => a.$1 <= turno.$1 && turno.$2 <= a.$2);
+      if (!dentro) return true;
+    }
+  }
+  return false;
+}

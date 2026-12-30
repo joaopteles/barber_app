@@ -42,7 +42,8 @@ String resumoIntervalos(List<(int, int)> intervalos) {
   return intervalos.map((i) => '${_hora(i.$1)}–${_hora(i.$2)}').join(' · ');
 }
 
-/// Seção "Horários" da gestão: funcionamento por dia da semana
+/// Seção "Horários da barbearia" da gestão: quando a
+/// barbearia abre — funcionamento por dia da semana
 /// no modelo do Google (um ou mais intervalos por dia, ou
 /// fechado — sem conceito de pausa) e calendário do mês com
 /// exceções — feriado, folga ou intervalos especiais naquele
@@ -135,7 +136,7 @@ class _SecaoHorariosState extends State<SecaoHorarios> {
               horarios: _barbearia.funcionamento,
               onSalvar: (novos) => _salvar(
                 _barbearia.copyWith(funcionamento: novos),
-                'Horários salvos.',
+                'Horários da barbearia salvos.',
               ),
             ),
           ),
@@ -596,8 +597,8 @@ class EditorIntervalosDia extends StatelessWidget {
         for (var i = 0; i < intervalos.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 _BotaoHora(
                   minutos: intervalos[i].$1,

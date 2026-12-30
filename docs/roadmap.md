@@ -209,3 +209,12 @@ Pedido do João em 30/12/2026: "Os horários de agendamento da barbearia ainda e
 - Grade do cliente e agendamento manual respeitam os intervalos (interseção jornada × funcionamento, normalizada).
 
 **Aceite:** dois intervalos geram grade com buraco no almoço; adicionar/remover intervalo, aplicar a outros dias e interruptor Fechado funcionam na tela; formato antigo migra sem perder horário; exceção com intervalos limita a grade àquele dia.
+
+### 25. Horários da barbearia x horários do barbeiro ✅
+Pedido do João em 30/12/2026: "eu ainda não gostei dos horários é porque eu não sei se aqueles horários são os horários que a pessoa vai estar trabalhando ou se é de abertura ou da barbearia ou do funcionário entendeu? Então acho que poderia ter os horários da barbearia e ter os horários específicos por barbeiro". Os dois conceitos já existiam (funcionamento e jornada); o problema era a tela não deixar óbvio. Correção de comunicação e navegação, sem mudar o modelo de intervalos:
+
+- **Horários da barbearia**: a sub-aba da gestão virou **Horários da barbearia**, com "Barbearia hoje: ..." e o subtítulo "Quando a barbearia abre · feriados e dias fechados. Os horários de cada barbeiro ficam na Equipe."
+- **Horários do barbeiro**: na Equipe, cada barbeiro mostra "Hoje: ..." e tem atalho de relógio que abre direto na seção **Horários de <nome>** ("Quando ele atende") do modal dele.
+- **Relação entre os dois**: jornada com trecho fora do horário da barbearia mostra aviso na Equipe e no modal — esse trecho não aparece pra agendar, porque a grade do cliente continua sendo a interseção dos dois.
+
+**Aceite:** dono distingue de relance onde edita a abertura da barbearia e onde edita quando cada barbeiro atende; jornada fora do funcionamento é avisada; grade do cliente inalterada.
