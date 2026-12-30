@@ -246,21 +246,26 @@ void main() {
     expect(find.textContaining('Studio Ouro'), findsNothing);
   });
 
-  testWidgets('cliente não acessa a gestão nem cria barbearia', (tester) async {
+  testWidgets(
+      'cliente não acessa gestão alheia, mas cria a própria barbearia',
+      (tester) async {
     _telaAlta(tester);
     final cubit = AppCubit(RepositorioSeed(), _AuthSessaoCliente());
     await tester.pumpWidget(_app(cubit, const GestaoPage()));
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Esta é uma conta de cliente.'), findsOneWidget);
+    // Sem gestão de outra barbearia e sem beco sem saída: caminho
+    // para criar a dela, ver agendamentos ou trocar de conta.
     expect(find.text('Novo agendamento'), findsNothing);
-    expect(find.text('Nome da barbearia'), findsNothing);
+    expect(find.text('Nome da barbearia'), findsOneWidget);
     expect(find.text('Meus agendamentos'), findsOneWidget);
-    expect(
-      () => cubit.criarMinhaBarbearia('Barbearia da Ana'),
-      throwsStateError,
-    );
+    expect(find.text('Trocar de conta'), findsOneWidget);
+
+    final usuario = await cubit.criarMinhaBarbearia('Barbearia da Ana');
+    expect(usuario.ehCliente, isFalse);
+    expect(usuario.ehDono, isTrue);
+    expect(usuario.barbeariaId, isNotNull);
   });
 }
 

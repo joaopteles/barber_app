@@ -114,6 +114,7 @@ class HomePage extends StatelessWidget {
                         _CartaoPerfil(
                           icone: Icons.person,
                           titulo: 'Sou cliente',
+                          descricao: 'Agendar um horário',
                           rotuloBotao: 'Ver barbearias',
                           destaque: false,
                           onTap: () => Navigator.of(context).push(
@@ -125,7 +126,12 @@ class HomePage extends StatelessWidget {
                         _CartaoPerfil(
                           icone: Icons.storefront,
                           titulo: 'Sou barbearia',
-                          rotuloBotao: state.ehDono ? 'Abrir painel' : 'Entrar',
+                          descricao: 'Gerenciar sua agenda',
+                          rotuloBotao: state.ehDono
+                              ? 'Abrir painel'
+                              : state.ehCliente
+                                  ? 'Criar minha barbearia'
+                                  : 'Entrar',
                           destaque: true,
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
@@ -216,6 +222,7 @@ class _CartaoPerfil extends StatelessWidget {
   const _CartaoPerfil({
     required this.icone,
     required this.titulo,
+    required this.descricao,
     required this.rotuloBotao,
     required this.destaque,
     required this.onTap,
@@ -223,6 +230,7 @@ class _CartaoPerfil extends StatelessWidget {
 
   final IconData icone;
   final String titulo;
+  final String descricao;
   final String rotuloBotao;
   final bool destaque;
   final VoidCallback onTap;
@@ -267,6 +275,11 @@ class _CartaoPerfil extends StatelessWidget {
                   ),
                   const Icon(Icons.chevron_right),
                 ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                descricao,
+                style: const TextStyle(color: AppColors.cinza),
               ),
               const SizedBox(height: AppSpacing.md),
               if (destaque)

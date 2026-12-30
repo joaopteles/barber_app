@@ -72,18 +72,24 @@ class _LoginPageState extends State<LoginPage> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: AppColors.cinza),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              if (usuario.ehCliente)
-                FilledButton.icon(
-                  icon: const Icon(Icons.event_note),
-                  label: const Text('Meus agendamentos'),
-                  onPressed: () => Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(
-                      builder: (_) => const MeusAgendamentosPage(),
-                    ),
+              const SizedBox(height: AppSpacing.sm),
+              Center(
+                child: Chip(
+                  avatar: Icon(
+                    usuario.ehCliente
+                        ? Icons.person
+                        : Icons.storefront,
+                    size: 18,
                   ),
-                )
-              else
+                  label: Text(
+                    usuario.ehCliente
+                        ? 'Conta de cliente'
+                        : 'Conta da barbearia',
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              if (!usuario.ehCliente) ...[
                 FilledButton.icon(
                   icon: const Icon(Icons.storefront),
                   label: const Text('Abrir painel'),
@@ -91,13 +97,51 @@ class _LoginPageState extends State<LoginPage> {
                     MaterialPageRoute(builder: (_) => const GestaoPage()),
                   ),
                 ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+              FilledButton.icon(
+                icon: const Icon(Icons.event_note),
+                label: const Text('Meus agendamentos'),
+                onPressed: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(
+                    builder: (_) => const MeusAgendamentosPage(),
+                  ),
+                ),
+              ),
+              if (usuario.ehCliente) ...[
+                const SizedBox(height: AppSpacing.xl),
+                if (!widget.comoCliente)
+                  const Text(
+                    'Você entrou com uma conta de cliente. '
+                    'Para gerenciar uma barbearia, crie a sua '
+                    'com esta conta ou troque de conta.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.cinza),
+                  ),
+                const SizedBox(height: AppSpacing.md),
+                TextField(
+                  controller: _nomeBarbearia,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Nome da barbearia',
+                    prefixIcon: Icon(Icons.storefront),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.storefront),
+                  label: const Text('Criar minha barbearia'),
+                  onPressed: _carregando ? null : _criarBarbearia,
+                ),
+              ],
               const SizedBox(height: AppSpacing.sm),
               OutlinedButton(
                 onPressed: () async {
+                  // Trocar de conta: sai e fica nesta tela, já no
+                  // formulário da área escolhida (cliente/barbearia).
                   await cubit.sair();
-                  if (context.mounted) Navigator.of(context).pop();
                 },
-                child: const Text('Sair'),
+                child: const Text('Trocar de conta'),
               ),
             ],
           ),
@@ -107,13 +151,24 @@ class _LoginPageState extends State<LoginPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_criandoConta ? 'Criar conta' : 'Entrar'),
+        title: Text(
+          widget.comoCliente ? 'Área do cliente' : 'Área da barbearia',
+        ),
         actions: [SeloAmbiente(isProd: Env.isProd, label: Env.label)],
       ),
       body: ConteudoCentral(
         child: ListView(
           padding: paddingPagina(context),
           children: [
+            Text(
+              _criandoConta
+                  ? 'Criar conta'
+                  : widget.comoCliente
+                      ? 'Entrar para ver seus agendamentos.'
+                      : 'Entrar para gerenciar sua barbearia.',
+              style: const TextStyle(color: AppColors.cinza),
+            ),
+            const SizedBox(height: AppSpacing.md),
             if (_criandoConta) ...[
               TextField(
                 controller: _nome,
@@ -261,15 +316,50 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  /// Cliente volta para onde estava (Meus agendamentos/confirmação);
-  /// dono vai para o painel. Conta de cliente nunca cai na gestão.
+  /// Destino depois de entrar, pela área escolhida:
+  /// - área do cliente: volta para onde estava (Meus
+  ///   agendamentos/confirmação), seja cliente ou dono;
+  /// - área da barbearia com conta de dono: painel;
+  /// - área da barbearia com conta de cliente: fica nesta tela,
+  ///   que vira "Minha conta" com o caminho para criar a
+  ///   barbearia ou trocar de conta (sem beco sem saída).
   void _aposEntrar(Usuario usuario) {
-    if (widget.comoCliente || usuario.ehCliente) {
+    if (widget.comoCliente) {
       Navigator.of(context).pop();
-    } else {
+    } else if (!usuario.ehCliente) {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const GestaoPage()),
       );
+    }
+  }
+
+  /// Cliente logado cria a própria barbearia com a mesma conta e
+  /// já cai no painel dela.
+  Future<void> _criarBarbearia() async {
+    final nome = _nomeBarbearia.text.trim();
+    if (nome.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Informe o nome da barbearia.')),
+      );
+      return;
+    }
+    setState(() => _carregando = true);
+    try {
+      await context.read<AppCubit>().criarMinhaBarbearia(nome);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const GestaoPage()),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível criar sua barbearia.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _carregando = false);
     }
   }
 
