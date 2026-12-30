@@ -62,6 +62,11 @@ class AuthException implements Exception {
 /// Implementação real: `AuthRepositoryFirebase` (firebase_auth).
 /// `AuthRepositoryFake` é só fallback se a inicialização falhar.
 abstract class AuthRepository {
+  /// Credencial de demonstração oferecida na tela de login, ou null
+  /// quando não há demo (auth real): a tela só mostra o card "Conta
+  /// demo" se a implementação ativa souber autenticar essa conta.
+  ({String email, String senha})? get contaDemo => null;
+
   Future<Usuario?> sessaoAtual();
 
   Future<Usuario> cadastrar({

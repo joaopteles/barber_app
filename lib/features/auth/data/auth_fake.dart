@@ -18,13 +18,20 @@ class AuthRepositoryFake implements AuthRepository {
   static const _chaveContasLegado = 'navalha_fake_contas';
   static const _chaveSessaoLegado = 'navalha_fake_sessao';
 
-  /// Conta demo do dono da Dom Corte (barbearia seed).
+  /// Conta demo do dono da Dom Corte (barbearia seed). Só existe
+  /// neste auth fake; com Firebase conectado ela não autentica e a
+  /// tela de login nem oferece o card (ver [AuthRepository.contaDemo]).
   static const emailDemo = 'dono@domcorte.com.br';
   static const senhaDemo = 'rente123';
 
+  @override
+  ({String email, String senha})? get contaDemo =>
+      (email: emailDemo, senha: senhaDemo);
+
   Future<Map<String, dynamic>> _contas() async {
     final prefs = await SharedPreferences.getInstance();
-    final bruto = prefs.getString(_chaveContas) ?? prefs.getString(_chaveContasLegado);
+    final bruto =
+        prefs.getString(_chaveContas) ?? prefs.getString(_chaveContasLegado);
     if (bruto == null) return {};
     return jsonDecode(bruto) as Map<String, dynamic>;
   }
@@ -37,7 +44,8 @@ class AuthRepositoryFake implements AuthRepository {
   @override
   Future<Usuario?> sessaoAtual() async {
     final prefs = await SharedPreferences.getInstance();
-    final bruto = prefs.getString(_chaveSessao) ?? prefs.getString(_chaveSessaoLegado);
+    final bruto =
+        prefs.getString(_chaveSessao) ?? prefs.getString(_chaveSessaoLegado);
     if (bruto == null) return null;
     try {
       return Usuario.fromJson(jsonDecode(bruto) as Map<String, dynamic>);

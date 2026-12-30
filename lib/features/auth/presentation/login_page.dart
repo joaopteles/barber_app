@@ -6,14 +6,15 @@ import '../../../core/design_system/tokens.dart';
 import '../../../core/design_system/widgets.dart';
 import '../../../core/env.dart';
 import '../../gestao/presentation/gestao_page.dart';
-import '../data/auth_fake.dart';
 import '../domain/auth_repository.dart';
 
 /// Entrar / criar conta do dono (ou barbeiro).
 ///
-/// Por trás está o [AuthRepository]: hoje fake com sessão salva no
-/// aparelho; com as configs do Firebase, vira Firebase Auth sem
-/// mudar esta tela. Cliente final não precisa de conta.
+/// Por trás está o [AuthRepository] ativo (Firebase quando
+/// conectado; fake só como fallback sem Firebase). O card "Conta
+/// demo" só aparece se esse auth oferecer [AuthRepository.contaDemo]
+/// — com Firebase, a credencial demo não existe e não é exibida.
+/// Cliente final não precisa de conta.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -187,30 +188,31 @@ class _LoginPageState extends State<LoginPage> {
                 _criandoConta ? 'Já tenho conta' : 'Criar conta',
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            Card(
-              child: ListTile(
-                leading: const Icon(
-                  Icons.science,
-                  color: AppColors.ambar,
-                ),
-                title: const Text('Conta demo'),
-                subtitle: const Text(
-                  '${AuthRepositoryFake.emailDemo} · '
-                  'senha ${AuthRepositoryFake.senhaDemo}',
-                ),
-                trailing: TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _criandoConta = false;
-                      _email.text = AuthRepositoryFake.emailDemo;
-                      _senha.text = AuthRepositoryFake.senhaDemo;
-                    });
-                  },
-                  child: const Text('Usar'),
+            if (cubit.auth.contaDemo case final contaDemo?) ...[
+              const SizedBox(height: AppSpacing.lg),
+              Card(
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.science,
+                    color: AppColors.ambar,
+                  ),
+                  title: const Text('Conta demo'),
+                  subtitle: Text(
+                    '${contaDemo.email} · senha ${contaDemo.senha}',
+                  ),
+                  trailing: TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _criandoConta = false;
+                        _email.text = contaDemo.email;
+                        _senha.text = contaDemo.senha;
+                      });
+                    },
+                    child: const Text('Usar'),
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),

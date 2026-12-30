@@ -18,7 +18,13 @@ class AuthRepositoryFirebase implements AuthRepository {
   final fb.FirebaseAuth _auth;
   final FirebaseFirestore _db;
 
-  Future<Usuario> _perfil(fb.User user, {String? nome, String? barbeariaId}) async {
+  /// Auth real não tem conta demo: a tela de login não oferece o
+  /// card (a credencial demo só existe no auth fake).
+  @override
+  ({String email, String senha})? get contaDemo => null;
+
+  Future<Usuario> _perfil(fb.User user,
+      {String? nome, String? barbeariaId}) async {
     var usuario = Usuario(
       id: user.uid,
       nome: nome ?? user.displayName ?? user.email?.split('@').first ?? '',
@@ -55,7 +61,9 @@ class AuthRepositoryFirebase implements AuthRepository {
         'Já existe uma conta com esse e-mail. Faça login.',
       'invalid-email' => 'Informe um e-mail válido.',
       'weak-password' => 'A senha precisa de pelo menos 6 caracteres.',
-      'user-not-found' || 'wrong-password' || 'invalid-credential' =>
+      'user-not-found' ||
+      'wrong-password' ||
+      'invalid-credential' =>
         'E-mail ou senha incorretos.',
       'user-disabled' => 'Esta conta foi desativada.',
       'operation-not-allowed' =>
@@ -89,7 +97,8 @@ class AuthRepositoryFirebase implements AuthRepository {
         password: senha,
       );
       await cred.user?.updateDisplayName(nome.trim());
-      return await _perfil(cred.user!, nome: nome.trim(), barbeariaId: barbeariaId);
+      return await _perfil(cred.user!,
+          nome: nome.trim(), barbeariaId: barbeariaId);
     } on fb.FirebaseAuthException catch (e) {
       throw _traduzir(e);
     }
