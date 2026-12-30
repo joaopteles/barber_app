@@ -700,9 +700,24 @@ class _MeuLink extends StatelessWidget {
   }
 }
 
-class _Gestao extends StatelessWidget {
+/// Gestão dividida em sub-abas (Equipe, Serviços, Horários,
+/// Avaliações, Ajustes) para não virar uma tela cheia: cada
+/// seção aparece sozinha, escaneável de relance.
+class _Gestao extends StatefulWidget {
   const _Gestao({required this.barbearia});
   final Barbearia barbearia;
+
+  @override
+  State<_Gestao> createState() => _GestaoState();
+}
+
+class _GestaoState extends State<_Gestao> {
+  int _secao = 0;
+
+  /// 0 = semana, 1 = mês (comissões acumuladas da Equipe).
+  int _periodoComissao = 0;
+
+  Barbearia get barbearia => widget.barbearia;
 
   int _futuros(BuildContext context, {String? barbeiroId, String? servicoId}) {
     final repo = context.read<AppCubit>().repo;
@@ -771,293 +786,400 @@ class _Gestao extends StatelessWidget {
     final servicos = repo.servicos(barbearia.id);
     final avaliacoes = repo.avaliacoes(barbearia.id);
     final resumo = resumoBarbearia(avaliacoes);
+    final agora = DateTime.now();
+    final inicioSemana =
+        DateTime(agora.year, agora.month, agora.day - (agora.weekday - 1));
+    final cargasComissao = cargaEquipe(
+      equipe: equipe,
+      agendamentos: repo.agendamentos(barbearia.id),
+      servicos: servicos,
+      inicio: _periodoComissao == 0
+          ? inicioSemana
+          : DateTime(agora.year, agora.month),
+      fim: _periodoComissao == 0
+          ? inicioSemana.add(const Duration(days: 7))
+          : DateTime(agora.year, agora.month + 1),
+    );
+    final totalComissoes =
+        cargasComissao.fold<double>(0, (soma, c) => soma + c.comissao);
 
     return ListView(
       padding: paddingPagina(context),
       children: [
-        Card(
-          child: ListTile(
-            leading:
-                const Icon(Icons.workspace_premium, color: AppColors.ambar),
-            title: Text(
-              'Plano Rente: '
-              '${formatarPreco(precoAssinatura(totalBarbeiros: equipe.length))}/mês',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            subtitle: Text(
-              '${barbearia.statusAssinatura.name} · ${equipe.length} barbeiro(s)',
-            ),
-          ),
-        ),
-        const SecaoTitulo('Localização'),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.location_on, color: AppColors.ambar),
-            title: Text(
-              barbearia.endereco.isEmpty
-                  ? 'Endereço não informado'
-                  : barbearia.endereco,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              [
-                if (barbearia.bairro.isNotEmpty || barbearia.cidade.isNotEmpty)
-                  '${barbearia.bairro} · ${barbearia.cidade}',
-                coordenadasDaBarbearia(barbearia) != null
-                    ? 'Aparece na busca por proximidade'
-                    : 'Sem coordenadas: aparece depois das próximas',
-              ].join('\n'),
-            ),
-            trailing: const Icon(Icons.edit),
-            onTap: () async {
-              final editada = await showDialog<Barbearia>(
-                context: context,
-                builder: (_) => _ModalLocalizacao(barbearia: barbearia),
-              );
-              if (editada != null) {
-                repo.atualizarBarbearia(editada);
-                cubit.recarregar();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Localização salva.')),
-                  );
-                }
-              }
-            },
-          ),
-        ),
-        const SecaoTitulo('Horários'),
-        Card(
-          child: ExpansionTile(
-            leading: const Icon(Icons.schedule, color: AppColors.ambar),
-            title: Text(
-              'Hoje: ${resumoIntervalos(barbearia.intervalosNoDia(DateTime.now()))}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: const Text(
-              'Funcionamento da semana, feriados e dias fechados',
-            ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.md,
+              for (final (indice, rotulo) in const [
+                (0, 'Equipe'),
+                (1, 'Serviços'),
+                (2, 'Horários'),
+                (3, 'Avaliações'),
+                (4, 'Ajustes'),
+              ]) ...[
+                ChoiceChip(
+                  label: Text(rotulo),
+                  selected: _secao == indice,
+                  onSelected: (_) => setState(() => _secao = indice),
                 ),
-                child: SecaoHorarios(barbearia: barbearia),
-              ),
+                const SizedBox(width: AppSpacing.sm),
+              ],
             ],
           ),
         ),
-        const SecaoTitulo('Equipe'),
-        GradeResponsiva(filhos: [
-          for (final b in equipe)
-            Card(
-              child: ListTile(
-                leading: AvatarRente(nome: b.nome, fotoUrl: b.fotoUrl),
-                title: Text(b.nome),
-                subtitle: Text(
-                  '${b.papel == Papel.dono ? 'Dono' : 'Barbeiro'} · '
-                  'comissão ${b.comissaoPercentual}%'
-                  '${resumoBarbeiro(avaliacoes, b.id).temAvaliacoes ? ' · ★ ${formatarNota(resumoBarbeiro(avaliacoes, b.id).media)} (${resumoBarbeiro(avaliacoes, b.id).quantidade})' : ' · sem avaliações'}',
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.history),
-                      tooltip: 'Histórico de ${b.nome}',
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => HistoricoBarbeiroPage(
-                            barbearia: barbearia,
-                            barbeiro: b,
-                          ),
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline,
-                          color: AppColors.erro),
-                      tooltip: 'Excluir ${b.nome}',
-                      onPressed: () => _confirmarExcluir(
-                        context,
-                        titulo: 'Excluir barbeiro',
-                        nome: b.nome,
-                        futuros: _futuros(context, barbeiroId: b.id),
-                        excluir: () => repo.excluirBarbeiro(b.id),
-                      ),
-                    ),
-                  ],
-                ),
-                onTap: () async {
-                  final editado = await showDialog<Barbeiro>(
-                    context: context,
-                    builder: (_) => _ModalBarbeiro(barbeiro: b),
-                  );
-                  if (editado != null) {
-                    repo.salvarBarbeiro(editado);
-                    cubit.recarregar();
-                  }
-                },
-              ),
-            ),
-        ]),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.person_add),
-          label: const Text('Adicionar barbeiro'),
-          onPressed: () async {
-            final novo = await showDialog<Barbeiro>(
-              context: context,
-              builder: (_) => _ModalBarbeiro(
-                barbeiro: Barbeiro(
-                  id: '',
-                  barbeariaId: barbearia.id,
-                  nome: '',
-                  jornada: jornadaPadrao(),
-                ),
-                novo: true,
-              ),
-            );
-            if (novo != null && novo.nome.trim().isNotEmpty) {
-              repo.adicionarBarbeiro(
-                barbearia.id,
-                novo.nome.trim(),
-                fotoUrl: novo.fotoUrl,
-              );
-              cubit.recarregar();
-            }
-          },
-        ),
-        const SecaoTitulo('Serviços'),
-        GradeResponsiva(filhos: [
-          for (final s in servicos)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.content_cut, color: AppColors.ambar),
-                title: Text(s.nome),
-                subtitle: Text(
-                  '${s.duracaoMinutos} min · ${formatarPreco(s.preco)}',
-                ),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline, color: AppColors.erro),
-                  tooltip: 'Excluir ${s.nome}',
-                  onPressed: () => _confirmarExcluir(
-                    context,
-                    titulo: 'Excluir serviço',
-                    nome: s.nome,
-                    futuros: _futuros(context, servicoId: s.id),
-                    excluir: () => repo.excluirServico(s.id),
-                  ),
-                ),
-                onTap: () async {
-                  final editado = await showDialog<Servico>(
-                    context: context,
-                    builder: (_) => _ModalServico(servico: s),
-                  );
-                  if (editado != null) {
-                    repo.salvarServico(editado);
-                    cubit.recarregar();
-                  }
-                },
-              ),
-            ),
-        ]),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.add),
-          label: const Text('Adicionar serviço'),
-          onPressed: () async {
-            final novo = await showDialog<Servico>(
-              context: context,
-              builder: (_) => _ModalServico(
-                servico: Servico(
-                  id: 's${DateTime.now().microsecondsSinceEpoch}',
-                  barbeariaId: barbearia.id,
-                  nome: '',
-                  duracaoMinutos: 30,
-                  preco: 35,
-                ),
-                novo: true,
-              ),
-            );
-            if (novo != null) {
-              repo.salvarServico(novo);
-              cubit.recarregar();
-            }
-          },
-        ),
-        const SecaoTitulo('Avaliações'),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.star, color: AppColors.ambar),
-            title: Text(
-              resumo.temAvaliacoes
-                  ? '★ ${formatarNota(resumo.media)} · '
-                      '${resumo.quantidade} avaliação(ões)'
-                  : 'Nenhuma avaliação ainda',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            subtitle: Text(
-              [
-                for (final b in equipe)
-                  '${b.nome}: '
-                      '${resumoBarbeiro(avaliacoes, b.id).temAvaliacoes ? '★ ${formatarNota(resumoBarbeiro(avaliacoes, b.id).media)} (${resumoBarbeiro(avaliacoes, b.id).quantidade})' : 'sem avaliações'}',
-              ].join('\n'),
-            ),
-          ),
-        ),
-        for (final a in avaliacoes)
+        if (_secao == 4) ...[
           Card(
             child: ListTile(
-              leading: const Icon(Icons.rate_review, color: AppColors.ambar),
+              leading:
+                  const Icon(Icons.workspace_premium, color: AppColors.ambar),
               title: Text(
-                '★ ${a.notaBarbearia} barbearia · ★ ${a.notaBarbeiro} '
-                '${equipe.where((b) => b.id == a.barbeiroId).primeiroOuNulo?.nome ?? 'barbeiro'}',
+                'Plano Rente: '
+                '${formatarPreco(precoAssinatura(totalBarbeiros: equipe.length))}/mês',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: Text(
+                '${barbearia.statusAssinatura.name} · ${equipe.length} barbeiro(s)',
+              ),
+            ),
+          ),
+          const SecaoTitulo('Localização'),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.location_on, color: AppColors.ambar),
+              title: Text(
+                barbearia.endereco.isEmpty
+                    ? 'Endereço não informado'
+                    : barbearia.endereco,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text(
                 [
-                  '${a.clienteNome} · ${formatarDataLonga(a.criadoEm)}',
-                  if (a.comentario.isNotEmpty) a.comentario,
+                  if (barbearia.bairro.isNotEmpty ||
+                      barbearia.cidade.isNotEmpty)
+                    '${barbearia.bairro} · ${barbearia.cidade}',
+                  coordenadasDaBarbearia(barbearia) != null
+                      ? 'Aparece na busca por proximidade'
+                      : 'Sem coordenadas: aparece depois das próximas',
                 ].join('\n'),
               ),
+              trailing: const Icon(Icons.edit),
+              onTap: () async {
+                final editada = await showDialog<Barbearia>(
+                  context: context,
+                  builder: (_) => _ModalLocalizacao(barbearia: barbearia),
+                );
+                if (editada != null) {
+                  repo.atualizarBarbearia(editada);
+                  cubit.recarregar();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Localização salva.')),
+                    );
+                  }
+                }
+              },
             ),
           ),
-        const SecaoTitulo('Cancelamento'),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.timer, color: AppColors.ambar),
-            title: Text(
-              'Cliente pode cancelar até '
-              '${barbearia.antecedenciaCancelamentoHoras}h antes',
+        ],
+        if (_secao == 2) ...[
+          const SecaoTitulo('Horários'),
+          Card(
+            child: ExpansionTile(
+              initiallyExpanded: true,
+              leading: const Icon(Icons.schedule, color: AppColors.ambar),
+              title: Text(
+                'Hoje: ${resumoIntervalos(barbearia.intervalosNoDia(DateTime.now()))}',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: const Text(
+                'Funcionamento da semana, feriados e dias fechados',
+              ),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    0,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                  ),
+                  child: SecaoHorarios(barbearia: barbearia),
+                ),
+              ],
             ),
-            onTap: () async {
-              final horas = await showDialog<int>(
+          ),
+        ],
+        if (_secao == 0) ...[
+          const SecaoTitulo('Equipe'),
+          GradeResponsiva(filhos: [
+            for (final b in equipe)
+              Card(
+                child: ListTile(
+                  leading: AvatarRente(nome: b.nome, fotoUrl: b.fotoUrl),
+                  title: Text(b.nome),
+                  subtitle: Text(
+                    '${b.papel == Papel.dono ? 'Dono' : 'Barbeiro'} · '
+                    'comissão ${b.comissaoPercentual}%'
+                    '${resumoBarbeiro(avaliacoes, b.id).temAvaliacoes ? ' · ★ ${formatarNota(resumoBarbeiro(avaliacoes, b.id).media)} (${resumoBarbeiro(avaliacoes, b.id).quantidade})' : ' · sem avaliações'}',
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.history),
+                        tooltip: 'Histórico de ${b.nome}',
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => HistoricoBarbeiroPage(
+                              barbearia: barbearia,
+                              barbeiro: b,
+                            ),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline,
+                            color: AppColors.erro),
+                        tooltip: 'Excluir ${b.nome}',
+                        onPressed: () => _confirmarExcluir(
+                          context,
+                          titulo: 'Excluir barbeiro',
+                          nome: b.nome,
+                          futuros: _futuros(context, barbeiroId: b.id),
+                          excluir: () => repo.excluirBarbeiro(b.id),
+                        ),
+                      ),
+                    ],
+                  ),
+                  onTap: () async {
+                    final editado = await showDialog<Barbeiro>(
+                      context: context,
+                      builder: (_) => _ModalBarbeiro(barbeiro: b),
+                    );
+                    if (editado != null) {
+                      repo.salvarBarbeiro(editado);
+                      cubit.recarregar();
+                    }
+                  },
+                ),
+              ),
+          ]),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.person_add),
+            label: const Text('Adicionar barbeiro'),
+            onPressed: () async {
+              final novo = await showDialog<Barbeiro>(
                 context: context,
-                builder: (_) => _ModalCancelamento(
-                  atual: barbearia.antecedenciaCancelamentoHoras,
+                builder: (_) => _ModalBarbeiro(
+                  barbeiro: Barbeiro(
+                    id: '',
+                    barbeariaId: barbearia.id,
+                    nome: '',
+                    jornada: jornadaPadrao(),
+                  ),
+                  novo: true,
                 ),
               );
-              if (horas != null) {
-                repo.atualizarBarbearia(
-                  barbearia.copyWith(antecedenciaCancelamentoHoras: horas),
+              if (novo != null && novo.nome.trim().isNotEmpty) {
+                repo.adicionarBarbeiro(
+                  barbearia.id,
+                  novo.nome.trim(),
+                  fotoUrl: novo.fotoUrl,
+                  comissaoPercentual: novo.comissaoPercentual,
                 );
                 cubit.recarregar();
               }
             },
           ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.logout),
-          label: const Text('Sair'),
-          onPressed: () async {
-            await cubit.sair();
-            if (context.mounted) Navigator.of(context).pop();
-          },
-        ),
-        const SizedBox(height: AppSpacing.xl),
+          const SecaoTitulo('Comissões'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Semana'),
+                        selected: _periodoComissao == 0,
+                        onSelected: (_) => setState(() => _periodoComissao = 0),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      ChoiceChip(
+                        label: const Text('Mês'),
+                        selected: _periodoComissao == 1,
+                        onSelected: (_) => setState(() => _periodoComissao = 1),
+                      ),
+                      const Spacer(),
+                      Text(
+                        'Total ${formatarPreco(totalComissoes)}',
+                        style: const TextStyle(
+                          color: AppColors.ambar,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  for (final carga in cargasComissao)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(carga.barbeiro.nome)),
+                          Text(
+                            '${formatarPreco(carga.receita)} · '
+                            '${carga.barbeiro.comissaoPercentual}% · ',
+                            style: const TextStyle(color: AppColors.cinza),
+                          ),
+                          Text(
+                            formatarPreco(carga.comissao),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (_secao == 1) ...[
+          const SecaoTitulo('Serviços'),
+          GradeResponsiva(filhos: [
+            for (final s in servicos)
+              Card(
+                child: ListTile(
+                  leading:
+                      const Icon(Icons.content_cut, color: AppColors.ambar),
+                  title: Text(s.nome),
+                  subtitle: Text(
+                    '${s.duracaoMinutos} min · ${formatarPreco(s.preco)}',
+                  ),
+                  trailing: IconButton(
+                    icon:
+                        const Icon(Icons.delete_outline, color: AppColors.erro),
+                    tooltip: 'Excluir ${s.nome}',
+                    onPressed: () => _confirmarExcluir(
+                      context,
+                      titulo: 'Excluir serviço',
+                      nome: s.nome,
+                      futuros: _futuros(context, servicoId: s.id),
+                      excluir: () => repo.excluirServico(s.id),
+                    ),
+                  ),
+                  onTap: () async {
+                    final editado = await showDialog<Servico>(
+                      context: context,
+                      builder: (_) => _ModalServico(servico: s),
+                    );
+                    if (editado != null) {
+                      repo.salvarServico(editado);
+                      cubit.recarregar();
+                    }
+                  },
+                ),
+              ),
+          ]),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('Adicionar serviço'),
+            onPressed: () async {
+              final novo = await showDialog<Servico>(
+                context: context,
+                builder: (_) => _ModalServico(
+                  servico: Servico(
+                    id: 's${DateTime.now().microsecondsSinceEpoch}',
+                    barbeariaId: barbearia.id,
+                    nome: '',
+                    duracaoMinutos: 30,
+                    preco: 35,
+                  ),
+                  novo: true,
+                ),
+              );
+              if (novo != null) {
+                repo.salvarServico(novo);
+                cubit.recarregar();
+              }
+            },
+          ),
+        ],
+        if (_secao == 3) ...[
+          const SecaoTitulo('Avaliações'),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.star, color: AppColors.ambar),
+              title: Text(
+                resumo.temAvaliacoes
+                    ? '★ ${formatarNota(resumo.media)} · '
+                        '${resumo.quantidade} avaliação(ões)'
+                    : 'Nenhuma avaliação ainda',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: Text(
+                [
+                  for (final b in equipe)
+                    '${b.nome}: '
+                        '${resumoBarbeiro(avaliacoes, b.id).temAvaliacoes ? '★ ${formatarNota(resumoBarbeiro(avaliacoes, b.id).media)} (${resumoBarbeiro(avaliacoes, b.id).quantidade})' : 'sem avaliações'}',
+                ].join('\n'),
+              ),
+            ),
+          ),
+          for (final a in avaliacoes)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.rate_review, color: AppColors.ambar),
+                title: Text(
+                  '★ ${a.notaBarbearia} barbearia · ★ ${a.notaBarbeiro} '
+                  '${equipe.where((b) => b.id == a.barbeiroId).primeiroOuNulo?.nome ?? 'barbeiro'}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  [
+                    '${a.clienteNome} · ${formatarDataLonga(a.criadoEm)}',
+                    if (a.comentario.isNotEmpty) a.comentario,
+                  ].join('\n'),
+                ),
+              ),
+            ),
+        ],
+        if (_secao == 4) ...[
+          const SecaoTitulo('Cancelamento'),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.timer, color: AppColors.ambar),
+              title: Text(
+                'Cliente pode cancelar até '
+                '${barbearia.antecedenciaCancelamentoHoras}h antes',
+              ),
+              onTap: () async {
+                final horas = await showDialog<int>(
+                  context: context,
+                  builder: (_) => _ModalCancelamento(
+                    atual: barbearia.antecedenciaCancelamentoHoras,
+                  ),
+                );
+                if (horas != null) {
+                  repo.atualizarBarbearia(
+                    barbearia.copyWith(antecedenciaCancelamentoHoras: horas),
+                  );
+                  cubit.recarregar();
+                }
+              },
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.logout),
+            label: const Text('Sair'),
+            onPressed: () async {
+              await cubit.sair();
+              if (context.mounted) Navigator.of(context).pop();
+            },
+          ),
+          const SizedBox(height: AppSpacing.xl),
+        ],
       ],
     );
   }
@@ -1368,6 +1490,9 @@ class _ModalBarbeiroState extends State<_ModalBarbeiro> {
         ? ''
         : (widget.barbeiro.fotoUrl ?? ''),
   );
+  late final _comissao = TextEditingController(
+    text: '${widget.barbeiro.comissaoPercentual}',
+  );
   String? _fotoDataUrl;
   bool _semFoto = false;
   String? _erro;
@@ -1385,6 +1510,7 @@ class _ModalBarbeiroState extends State<_ModalBarbeiro> {
   void dispose() {
     _nome.dispose();
     _url.dispose();
+    _comissao.dispose();
     super.dispose();
   }
 
@@ -1411,12 +1537,18 @@ class _ModalBarbeiroState extends State<_ModalBarbeiro> {
       setState(() => _erro = 'Informe o nome do barbeiro.');
       return;
     }
+    final comissao = int.tryParse(_comissao.text.trim());
+    if (comissao == null || comissao < 0 || comissao > 100) {
+      setState(() => _erro = 'Comissão deve ser de 0 a 100%.');
+      return;
+    }
     final foto = _fotoAtual;
     Navigator.of(context).pop(
       widget.barbeiro.copyWith(
         nome: nome,
         fotoUrl: foto,
         limparFoto: foto == null,
+        comissaoPercentual: comissao,
       ),
     );
   }
@@ -1469,6 +1601,16 @@ class _ModalBarbeiroState extends State<_ModalBarbeiro> {
               prefixIcon: Icon(Icons.person),
             ),
             onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _comissao,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: const InputDecoration(
+              labelText: 'Comissão (%)',
+              prefixIcon: Icon(Icons.percent),
+            ),
           ),
           if (_erro != null) ...[
             const SizedBox(height: AppSpacing.sm),

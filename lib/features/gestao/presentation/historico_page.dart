@@ -237,6 +237,13 @@ class HistoricoBarbeiroPage extends StatelessWidget {
       inicio: inicioSemana,
       fim: inicioSemana.add(const Duration(days: 7)),
     ).first;
+    final cargaMes = cargaEquipe(
+      equipe: [barbeiro],
+      agendamentos: agendamentos,
+      servicos: servicos,
+      inicio: DateTime(agora.year, agora.month),
+      fim: DateTime(agora.year, agora.month + 1),
+    ).first;
     final resumo = resumoBarbeiro(repo.avaliacoes(barbearia.id), barbeiro.id);
     final recentes = atendimentosDoBarbeiro(agendamentos, barbeiro.id);
 
@@ -282,6 +289,14 @@ class HistoricoBarbeiroPage extends StatelessWidget {
               ('Comissão', formatarPreco(carga.comissao)),
               ('Concluídos', '${carga.concluidos}'),
               ('Faltas', '${carga.faltas}'),
+            ]),
+            const SecaoTitulo('Este mês'),
+            _ResumoLinha(itens: [
+              ('Atendimentos', '${cargaMes.atendimentos}'),
+              ('Receita', formatarPreco(cargaMes.receita)),
+              ('Comissão', formatarPreco(cargaMes.comissao)),
+              ('Concluídos', '${cargaMes.concluidos}'),
+              ('Faltas', '${cargaMes.faltas}'),
             ]),
             const SecaoTitulo('Atendimentos'),
             if (recentes.isEmpty)

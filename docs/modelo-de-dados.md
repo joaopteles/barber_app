@@ -62,7 +62,7 @@ Vínculo usuário ↔ barbearia com papel (dono/barbeiro). Cliente não precisa 
 | `barbeariaId` | string | |
 | `usuarioId` | string | `uid` |
 | `papel` | string | `dono` ou `barbeiro` |
-| `comissaoPercentual` | number? | % de comissão do barbeiro (ex.: `40`). Só para barbeiro |
+| `comissaoPercentual` | number? | % de comissão do barbeiro (0–100, padrão 50), editável pelo dono na Gestão → Equipe (feature 23). Só o dono escreve; regras validam a faixa |
 | `ativo` | bool | Desativar sem apagar histórico |
 | `criadoEm` / `atualizadoEm` | Timestamp | |
 

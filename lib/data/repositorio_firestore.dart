@@ -974,8 +974,9 @@ class RepositorioFirestore extends Repositorio {
 
   @override
   Barbeiro adicionarBarbeiro(String barbeariaId, String nome,
-      {String? fotoUrl}) {
+      {String? fotoUrl, int comissaoPercentual = 50}) {
     final b = Barbeiro(
+      comissaoPercentual: comissaoPercentual.clamp(0, 100),
       id: _novoId('bar'),
       barbeariaId: barbeariaId,
       nome: nome,

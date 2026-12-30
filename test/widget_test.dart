@@ -140,6 +140,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Gestão'));
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Serviços'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Adicionar serviço'),
       200,
@@ -178,6 +180,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Gestão'));
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Serviços'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byTooltip('Excluir Corte'),
       200,
@@ -201,7 +205,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Gestão'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rafael Souza'));
+    await tester.tap(find.text('Rafael Souza').first);
     await tester.pumpAndSettle();
     expect(find.text('Editar barbeiro'), findsOneWidget);
     expect(find.text('Escolher foto'), findsOneWidget);
@@ -302,6 +306,8 @@ void main() {
     await tester.tap(find.text('Excluir'));
     await tester.pumpAndSettle();
     expect(find.text('Rafael Souza'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Serviços'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byTooltip('Excluir Barba'),
       200,

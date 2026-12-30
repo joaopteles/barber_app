@@ -225,13 +225,18 @@ class Barbeiro {
   /// intervalos [início, fim] em minutos desde a meia-noite.
   final Map<int, List<(int, int)>> jornada;
 
-  Barbeiro copyWith({String? nome, String? fotoUrl, bool limparFoto = false}) {
+  Barbeiro copyWith({
+    String? nome,
+    String? fotoUrl,
+    bool limparFoto = false,
+    int? comissaoPercentual,
+  }) {
     return Barbeiro(
       id: id,
       barbeariaId: barbeariaId,
       nome: nome ?? this.nome,
       papel: papel,
-      comissaoPercentual: comissaoPercentual,
+      comissaoPercentual: comissaoPercentual ?? this.comissaoPercentual,
       jornada: jornada,
       fotoUrl: limparFoto ? null : (fotoUrl ?? this.fotoUrl),
       nota: nota,

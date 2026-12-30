@@ -134,9 +134,19 @@ service cloud.firestore {
     }
 
     match /barbeiros/{barbeiroId} {
+      // Comissão % do barbeiro: só o dono escreve (create/update
+      // já são do dono) e sempre entre 0 e 100.
+      function comissaoValida() {
+        return request.resource.data.get('comissaoPercentual', 50) is int &&
+          request.resource.data.get('comissaoPercentual', 50) >= 0 &&
+          request.resource.data.get('comissaoPercentual', 50) <= 100;
+      }
+
       allow read: if true;
-      allow create: if donoOuCriador(request.resource.data.barbeariaId);
-      allow update, delete: if donoDe(resource.data.barbeariaId);
+      allow create: if donoOuCriador(request.resource.data.barbeariaId) &&
+        comissaoValida();
+      allow update: if donoDe(resource.data.barbeariaId) && comissaoValida();
+      allow delete: if donoDe(resource.data.barbeariaId);
     }
 
     match /servicos/{servicoId} {
