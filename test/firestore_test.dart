@@ -15,13 +15,26 @@ void main() {
         cidade: 'Juatuba',
         nota: 4.9,
         avaliacoes: 312,
+        latitude: -19.9517,
+        longitude: -44.3356,
       );
       final volta = barbeariaDeMap('b1', barbeariaParaMap(b));
       expect(volta.nome, 'Dom Corte');
       expect(volta.slug, 'domcorte');
       expect(volta.nota, 4.9);
+      expect(volta.latitude, -19.9517);
+      expect(volta.longitude, -44.3356);
       expect(volta.linkPublico,
           'https://joaopteles.github.io/barber_app/#/b/domcorte');
+    });
+
+    test('barbearia demo antiga sem coordenadas ganha as de exemplo', () {
+      final volta = barbeariaDeMap('b1', {'nome': 'Dom Corte'});
+      expect(volta.latitude, -19.9517);
+      expect(volta.longitude, -44.3356);
+      final real = barbeariaDeMap('outra', {'nome': 'Real'});
+      expect(real.latitude, isNull);
+      expect(real.longitude, isNull);
     });
 
     test('barbeiro com jornada vai e volta', () {

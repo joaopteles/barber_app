@@ -261,6 +261,10 @@ class RepositorioSeed extends Repositorio {
           '?auto=format&fit=crop&w=1400&q=80',
       fotoUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1'
           '?auto=format&fit=crop&w=400&q=80',
+      // Coordenadas de exemplo (Centro de Juatuba) para a lista
+      // por proximidade funcionar no demo.
+      latitude: -19.9517,
+      longitude: -44.3356,
     ),
     const Barbearia(
       id: 'b2',
@@ -274,6 +278,32 @@ class RepositorioSeed extends Repositorio {
           '?auto=format&fit=crop&w=1400&q=80',
       fotoUrl: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a'
           '?auto=format&fit=crop&w=400&q=80',
+      latitude: -19.9410,
+      longitude: -44.3220,
+    ),
+    const Barbearia(
+      id: 'b3',
+      nome: 'Barbearia Central',
+      slug: 'barbeariacentral',
+      bairro: 'Centro',
+      cidade: 'Mateus Leme',
+      endereco: 'Rua Principal, 789 · Centro, Mateus Leme',
+      descricao: 'Corte, barba e sobrancelha com hora marcada.',
+      capaUrl: 'https://images.unsplash.com/photo-1521490878406-4a04d5a48c27'
+          '?auto=format&fit=crop&w=1400&q=80',
+      latitude: -19.9830,
+      longitude: -44.4240,
+    ),
+    // Sem coordenadas de propósito: na lista por proximidade ela
+    // aparece depois das com distância, sem quebrar.
+    const Barbearia(
+      id: 'b4',
+      nome: 'Corte Fino',
+      slug: 'cortefino',
+      bairro: 'Centro',
+      cidade: 'Divinópolis',
+      endereco: 'Av. Central, 321 · Centro, Divinópolis',
+      descricao: 'Atendimento com hora marcada.',
     ),
   ];
 
@@ -314,6 +344,22 @@ class RepositorioSeed extends Repositorio {
       especialidade: 'Cortes modernos',
       fotoUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330'
           '?auto=format&fit=crop&w=400&q=80',
+      jornada: jornadaPadrao(),
+    ),
+    Barbeiro(
+      id: 'bar5',
+      barbeariaId: 'b3',
+      nome: 'Carlos Central',
+      papel: Papel.dono,
+      especialidade: 'Corte e barba',
+      jornada: jornadaPadrao(),
+    ),
+    Barbeiro(
+      id: 'bar6',
+      barbeariaId: 'b4',
+      nome: 'Felipe Fino',
+      papel: Papel.dono,
+      especialidade: 'Degradê',
       jornada: jornadaPadrao(),
     ),
   ];
@@ -357,6 +403,20 @@ class RepositorioSeed extends Repositorio {
       duracaoMinutos: 50,
       preco: 65,
     ),
+    const Servico(
+      id: 's6',
+      barbeariaId: 'b3',
+      nome: 'Corte',
+      duracaoMinutos: 30,
+      preco: 30,
+    ),
+    const Servico(
+      id: 's7',
+      barbeariaId: 'b4',
+      nome: 'Corte',
+      duracaoMinutos: 30,
+      preco: 35,
+    ),
   ];
 
   // Avaliações de demonstração: médias exibidas saem daqui,
@@ -397,6 +457,7 @@ class RepositorioSeed extends Repositorio {
       av('av6', 'b1', 'bar3', 'Rafael T.', 4, 4, '', 12),
       av('av7', 'b2', 'bar4', 'Bruno A.', 5, 5, 'Corte moderno, recomendo.', 2),
       av('av8', 'b2', 'bar4', 'Diego M.', 4, 5, '', 7),
+      av('av9', 'b3', 'bar5', 'João P.', 5, 5, 'Hora certinha.', 1),
     ];
   }();
 
@@ -409,8 +470,9 @@ class RepositorioSeed extends Repositorio {
   List<Barbearia> barbearias() => List.unmodifiable(_barbearias);
 
   @override
-  Barbearia? barbeariaPorSlug(String slug) =>
-      _barbearias.where((b) => b.slug == slug.toLowerCase()).primeiroOuNulo;
+  Barbearia? barbeariaPorSlug(String slug) => _barbearias
+      .where((b) => b.slug == slug.toLowerCase() || b.id == slug)
+      .primeiroOuNulo;
 
   @override
   List<Barbeiro> barbeiros(String barbeariaId) =>

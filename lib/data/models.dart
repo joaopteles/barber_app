@@ -11,6 +11,47 @@ enum StatusAgendamento { confirmado, cancelado, concluido, falta }
 
 enum StatusAssinatura { teste, ativa, inadimplente }
 
+/// Exceção de funcionamento num dia específico (feature 22):
+/// fechado (feriado/folga/reforma), horário especial naquele
+/// dia, ou aberto no horário normal (decisão registrada, ex.:
+/// feriado em que o dono escolheu abrir).
+enum TipoExcecaoHorario { fechado, especial, aberto }
+
+/// Chave de data `aaaa-mm-dd` das exceções de horário.
+String chaveData(DateTime dia) => '${dia.year.toString().padLeft(4, '0')}-'
+    '${dia.month.toString().padLeft(2, '0')}-'
+    '${dia.day.toString().padLeft(2, '0')}';
+
+class ExcecaoHorario {
+  const ExcecaoHorario({
+    required this.tipo,
+    this.intervalos = const [],
+    this.motivo = '',
+  });
+
+  final TipoExcecaoHorario tipo;
+
+  /// Intervalos [início, fim] em minutos desde a meia-noite;
+  /// só usados quando [tipo] é especial.
+  final List<(int, int)> intervalos;
+
+  /// Ex.: nome do feriado, "Folga", "Reforma".
+  final String motivo;
+}
+
+/// Funcionamento padrão da barbearia (feature 22): seg a sex
+/// 9h–12h e 13h–19h (pausa de almoço), sábado 8h–16h, domingo
+/// fechado. Igual à jornada padrão dos barbeiros, então
+/// barbearia antiga sem o campo não muda de comportamento.
+const Map<int, List<(int, int)>> funcionamentoPadrao = {
+  1: [(9 * 60, 12 * 60), (13 * 60, 19 * 60)],
+  2: [(9 * 60, 12 * 60), (13 * 60, 19 * 60)],
+  3: [(9 * 60, 12 * 60), (13 * 60, 19 * 60)],
+  4: [(9 * 60, 12 * 60), (13 * 60, 19 * 60)],
+  5: [(9 * 60, 12 * 60), (13 * 60, 19 * 60)],
+  6: [(8 * 60, 16 * 60)],
+};
+
 /// URL pública de produção (GitHub Pages), usada como fallback
 /// fora da web. Quando houver domínio próprio, trocar aqui.
 const String urlProducao = 'https://joaopteles.github.io/barber_app/';
@@ -44,6 +85,10 @@ class Barbearia {
     this.antecedenciaCancelamentoHoras = 2,
     this.statusAssinatura = StatusAssinatura.teste,
     this.donoUid,
+    this.latitude,
+    this.longitude,
+    this.funcionamento = funcionamentoPadrao,
+    this.excecoesHorario = const {},
   });
 
   final String id;
@@ -75,6 +120,37 @@ class Barbearia {
   /// Nulo nas barbearias demo/legadas.
   final String? donoUid;
 
+  /// Coordenadas públicas da barbearia (feature 21), informadas
+  /// pelo dono na gestão para a lista ordenar por proximidade.
+  /// Nulas = sem localização cadastrada: aparece depois das
+  /// barbearias com distância, sem quebrar a lista.
+  final double? latitude;
+  final double? longitude;
+
+  /// Horários de funcionamento por dia da semana (1=segunda ...
+  /// 7=domingo): intervalos [início, fim] em minutos desde a
+  /// meia-noite; dia ausente/vazio = fechado. A grade do cliente
+  /// é a interseção disto com a jornada do barbeiro.
+  final Map<int, List<(int, int)>> funcionamento;
+
+  /// Exceções por data (`aaaa-mm-dd`): feriado fechado, folga,
+  /// horário especial ou feriado aberto por decisão do dono.
+  final Map<String, ExcecaoHorario> excecoesHorario;
+
+  /// Intervalos em que a barbearia funciona no [dia], já com a
+  /// exceção da data aplicada. Vazio = fechada naquele dia.
+  List<(int, int)> intervalosNoDia(DateTime dia) {
+    final excecao = excecoesHorario[chaveData(dia)];
+    if (excecao != null) {
+      return switch (excecao.tipo) {
+        TipoExcecaoHorario.fechado => const [],
+        TipoExcecaoHorario.especial => excecao.intervalos,
+        TipoExcecaoHorario.aberto => funcionamento[dia.weekday] ?? const [],
+      };
+    }
+    return funcionamento[dia.weekday] ?? const [];
+  }
+
   bool get assinaturaLiberada =>
       statusAssinatura != StatusAssinatura.inadimplente;
 
@@ -84,16 +160,24 @@ class Barbearia {
       montarLinkPublico(slug.isEmpty ? id : slug, base: Uri.base);
 
   Barbearia copyWith({
+    String? endereco,
+    String? bairro,
+    String? cidade,
+    double? latitude,
+    double? longitude,
+    bool limparCoordenadas = false,
     int? antecedenciaCancelamentoHoras,
     StatusAssinatura? statusAssinatura,
+    Map<int, List<(int, int)>>? funcionamento,
+    Map<String, ExcecaoHorario>? excecoesHorario,
   }) {
     return Barbearia(
       id: id,
       nome: nome,
-      bairro: bairro,
-      cidade: cidade,
+      bairro: bairro ?? this.bairro,
+      cidade: cidade ?? this.cidade,
       slug: slug,
-      endereco: endereco,
+      endereco: endereco ?? this.endereco,
       descricao: descricao,
       nota: nota,
       avaliacoes: avaliacoes,
@@ -103,6 +187,10 @@ class Barbearia {
           antecedenciaCancelamentoHoras ?? this.antecedenciaCancelamentoHoras,
       statusAssinatura: statusAssinatura ?? this.statusAssinatura,
       donoUid: donoUid,
+      latitude: limparCoordenadas ? null : (latitude ?? this.latitude),
+      longitude: limparCoordenadas ? null : (longitude ?? this.longitude),
+      funcionamento: funcionamento ?? this.funcionamento,
+      excecoesHorario: excecoesHorario ?? this.excecoesHorario,
     );
   }
 }
@@ -237,10 +325,21 @@ double precoAssinatura({required int totalBarbeiros}) {
   return base + extras * adicional;
 }
 
-/// Aberto agora? Qualquer barbeiro em jornada = barbearia aberta.
-bool barbeariaAberta(List<Barbeiro> equipe, {DateTime? agora}) {
+/// Aberto agora? Barbearia dentro do funcionamento do dia
+/// (feature 22, com exceção da data) e algum barbeiro em jornada.
+bool barbeariaAberta(
+  List<Barbeiro> equipe, {
+  DateTime? agora,
+  Barbearia? barbearia,
+}) {
   final a = agora ?? DateTime.now();
   final minutos = a.hour * 60 + a.minute;
+  if (barbearia != null &&
+      !barbearia
+          .intervalosNoDia(a)
+          .any((i) => minutos >= i.$1 && minutos < i.$2)) {
+    return false;
+  }
   return equipe.any((b) => (b.jornada[a.weekday] ?? const [])
       .any((i) => minutos >= i.$1 && minutos < i.$2));
 }

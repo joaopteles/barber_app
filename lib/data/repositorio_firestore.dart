@@ -24,7 +24,79 @@ Map<String, dynamic> barbeariaParaMap(Barbearia b) => {
       'antecedenciaCancelamentoHoras': b.antecedenciaCancelamentoHoras,
       'statusAssinatura': b.statusAssinatura.name,
       'donoUid': b.donoUid,
+      'latitude': b.latitude,
+      'longitude': b.longitude,
+      // Funcionamento e exceções (feature 22): leitura pública,
+      // escrita só do dono (regras de barbearias).
+      'funcionamento': {
+        for (final e in b.funcionamento.entries)
+          '${e.key}': [
+            for (final i in e.value) {'inicio': i.$1, 'fim': i.$2},
+          ],
+      },
+      'excecoesHorario': {
+        for (final e in b.excecoesHorario.entries)
+          e.key: {
+            'tipo': e.value.tipo.name,
+            'motivo': e.value.motivo,
+            'intervalos': [
+              for (final i in e.value.intervalos) {'inicio': i.$1, 'fim': i.$2},
+            ],
+          },
+      },
     };
+
+List<(int, int)> _intervalosDe(Object? bruto) {
+  final lista = <(int, int)>[];
+  for (final i in (bruto as List? ?? const [])) {
+    if (i is Map && i['inicio'] is num && i['fim'] is num) {
+      lista.add(((i['inicio'] as num).toInt(), (i['fim'] as num).toInt()));
+    }
+  }
+  return lista;
+}
+
+/// Funcionamento gravado; documento antigo sem o campo usa o
+/// padrão (igual à jornada padrão, nada muda para quem já usa).
+Map<int, List<(int, int)>> _funcionamentoDe(Object? bruto) {
+  if (bruto is! Map) return funcionamentoPadrao;
+  final resultado = <int, List<(int, int)>>{};
+  bruto.forEach((dia, intervalos) {
+    final numero = int.tryParse('$dia');
+    if (numero != null && numero >= 1 && numero <= 7) {
+      resultado[numero] = _intervalosDe(intervalos);
+    }
+  });
+  return resultado;
+}
+
+Map<String, ExcecaoHorario> _excecoesDe(Object? bruto) {
+  if (bruto is! Map) return const {};
+  final resultado = <String, ExcecaoHorario>{};
+  bruto.forEach((data, valor) {
+    if (valor is! Map) return;
+    resultado['$data'] = ExcecaoHorario(
+      tipo: TipoExcecaoHorario.values.firstWhere(
+        (t) => t.name == valor['tipo'],
+        orElse: () => TipoExcecaoHorario.fechado,
+      ),
+      intervalos: _intervalosDe(valor['intervalos']),
+      motivo: valor['motivo'] as String? ?? '',
+    );
+  });
+  return resultado;
+}
+
+/// Coordenadas de exemplo das barbearias demo semeadas antes da
+/// feature 21: os documentos antigos no Firestore não têm
+/// latitude/longitude, e sem isto a lista por proximidade não
+/// ordenaria nada em QA/produção. Barbearia real cadastrada pelo
+/// dono usa só as coordenadas que ele informar na gestão.
+const _coordenadasDemo = <String, (double, double)>{
+  'b1': (-19.9517, -44.3356),
+  'b2': (-19.9410, -44.3220),
+  'b3': (-19.9830, -44.4240),
+};
 
 Barbearia barbeariaDeMap(String id, Map<String, dynamic> m) => Barbearia(
       id: id,
@@ -45,6 +117,9 @@ Barbearia barbeariaDeMap(String id, Map<String, dynamic> m) => Barbearia(
         orElse: () => StatusAssinatura.teste,
       ),
       donoUid: m['donoUid'] as String?,
+      latitude: (m['latitude'] as num?)?.toDouble() ?? _coordenadasDemo[id]?.$1,
+      longitude:
+          (m['longitude'] as num?)?.toDouble() ?? _coordenadasDemo[id]?.$2,
     );
 
 Map<String, dynamic> barbeiroParaMap(Barbeiro b) => {
@@ -606,8 +681,9 @@ class RepositorioFirestore extends Repositorio {
   List<Barbearia> barbearias() => List.unmodifiable(_barbearias);
 
   @override
-  Barbearia? barbeariaPorSlug(String slug) =>
-      _barbearias.where((b) => b.slug == slug.toLowerCase()).primeiroOuNulo;
+  Barbearia? barbeariaPorSlug(String slug) => _barbearias
+      .where((b) => b.slug == slug.toLowerCase() || b.id == slug)
+      .primeiroOuNulo;
 
   @override
   List<Barbeiro> barbeiros(String barbeariaId) =>
@@ -939,6 +1015,10 @@ class RepositorioFirestore extends Repositorio {
       descricao: criada.descricao,
       capaUrl: criada.capaUrl,
       donoUid: donoUid,
+      latitude: criada.latitude,
+      longitude: criada.longitude,
+      funcionamento: criada.funcionamento,
+      excecoesHorario: criada.excecoesHorario,
     );
     _barbearias.add(barbearia);
     final dono = Barbeiro(

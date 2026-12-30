@@ -9,11 +9,12 @@ import '../../../core/pwa_install.dart';
 import '../../agendamento/presentation/meus_agendamentos_page.dart';
 import '../../auth/presentation/login_page.dart';
 import '../../gestao/presentation/gestao_page.dart';
-import 'barbearia_page.dart';
+import 'barbearias_page.dart';
 
-/// Entrada do app. O cliente normalmente chega pelo LINK da
-/// barbearia (/b/<slug>); a home apresenta o Rente, leva para a
-/// barbearia demo e para a área do dono — não é uma lista genérica.
+/// Entrada do app. O cliente pode chegar pelo LINK da barbearia
+/// (/b/<slug>) ou escolher na lista de barbearias (feature 21,
+/// com busca e proximidade); a home apresenta o Rente e separa
+/// cliente de barbearia.
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -113,11 +114,11 @@ class HomePage extends StatelessWidget {
                         _CartaoPerfil(
                           icone: Icons.person,
                           titulo: 'Sou cliente',
-                          rotuloBotao: 'Agendar',
+                          rotuloBotao: 'Ver barbearias',
                           destaque: false,
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => BarbeariaPage(slug: demo.slug),
+                              builder: (_) => const BarbeariasPage(),
                             ),
                           ),
                         ),

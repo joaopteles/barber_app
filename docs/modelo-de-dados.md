@@ -41,7 +41,9 @@ Perfil de quem fez login (implementado; coleção `users`). Cliente tem conta op
 | `nome` | string | |
 | `descricao` | string? | |
 | `fotoUrl` | string? | Foto de perfil da barbearia (única personalização visual por enquanto) |
-| `endereco` | string | Texto livre no MVP |
+| `endereco` | string | Texto livre; exibido na página e na lista pública (feature 21) |
+| `bairro` / `cidade` | string | Exibidos na lista pública e usados na busca |
+| `latitude` / `longitude` | number? | Coordenadas públicas informadas pelo dono na gestão (feature 21), para ordenar a lista por proximidade e abrir o mapa (OpenStreetMap). Nulas = sem localização: aparece depois das com distância. Regras validam faixa (-90..90 / -180..180) e exigem as duas juntas ou as duas nulas |
 | `telefone` | string | |
 | `donoUid` | string? | `uid` do dono que criou (feature 19); nulo nas demo/legadas. As regras usam para impedir vincular perfil à barbearia de outra pessoa |
 | `slug` | string | Para o link compartilhável (ex.: `https://joaopteles.github.io/barber_app/#/b/barbearia-do-ze`; domínio próprio é placeholder futuro — `navalha.app` é de outra empresa, não usar). Único |

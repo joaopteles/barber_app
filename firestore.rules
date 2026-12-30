@@ -6,7 +6,9 @@ rules_version = '2';
 //
 // Modelo:
 // - Catálogo público: barbearias, barbeiros, serviços e avaliações
-//   (página da barbearia pelo link).
+//   (página da barbearia pelo link e lista pública com busca e
+//   proximidade, feature 21 — só dados públicos da barbearia:
+//   nome, foto, endereço, coordenadas e nota; nada de cliente).
 // - Agendamentos são privados (feature 19): lista só do cliente
 //   logado dono do agendamento (clienteUid == uid) ou do dono da
 //   barbearia. Horários livres vêm de `ocupacoes`, espelho público
@@ -19,6 +21,9 @@ rules_version = '2';
 //   (barbearias/{id}.donoUid == uid) ou já vinculada antes.
 // - Avaliações: leitura pública; uma por agendamento (id do
 //   documento = agendamentoId); ninguém edita nem apaga.
+// - Funcionamento e exceções de horário (feature 22) moram no
+//   documento da barbearia: leitura pública (cliente vê dia
+//   fechado/horário especial), escrita só do dono.
 // - Lembretes (feature 13): token FCM só do próprio usuário
 //   (tokensPush/{uid}); fila lembretesPendentes validada contra
 //   o agendamento real, leitura só do destinatário/dono, e
@@ -81,14 +86,46 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Página pública da barbearia: leitura livre (link divulgado).
-    // Criar é do dono logado (donoUid dele); editar/excluir, do
-    // dono vinculado.
+    // Página pública da barbearia: leitura livre (link divulgado
+    // e lista pública). Criar é do dono logado (donoUid dele);
+    // editar/excluir, do dono vinculado. Endereço/coordenadas
+    // (feature 21) são públicos e validados: texto curto e
+    // latitude/longitude dentro do mapa, ou as duas nulas.
     match /barbearias/{barbeariaId} {
+      // Funcionamento por dia da semana e exceções por data
+      // (feature 22): mapas com tamanho limitado; documento
+      // antigo sem os campos continua válido.
+      function horariosValidos() {
+        let d = request.resource.data;
+        return d.get('funcionamento', {}) is map &&
+          d.get('funcionamento', {}).size() <= 7 &&
+          d.get('excecoesHorario', {}) is map &&
+          d.get('excecoesHorario', {}).size() <= 400;
+      }
+
+      function localizacaoValida() {
+        let d = request.resource.data;
+        return d.get('endereco', '') is string &&
+          d.get('endereco', '').size() <= 200 &&
+          d.get('bairro', '') is string &&
+          d.get('bairro', '').size() <= 100 &&
+          d.get('cidade', '') is string &&
+          d.get('cidade', '').size() <= 100 &&
+          ((d.get('latitude', null) == null &&
+            d.get('longitude', null) == null) ||
+           (d.get('latitude', null) is number &&
+            d.latitude >= -90 && d.latitude <= 90 &&
+            d.get('longitude', null) is number &&
+            d.longitude >= -180 && d.longitude <= 180));
+      }
+
       allow read: if true;
       allow create: if logado() &&
-        request.resource.data.get('donoUid', null) == uid();
-      allow update, delete: if donoDe(barbeariaId);
+        request.resource.data.get('donoUid', null) == uid() &&
+        localizacaoValida() && horariosValidos();
+      allow update: if donoDe(barbeariaId) && localizacaoValida() &&
+        horariosValidos();
+      allow delete: if donoDe(barbeariaId);
     }
 
     match /barbeiros/{barbeiroId} {

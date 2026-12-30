@@ -43,6 +43,27 @@
     };
   </script>
   <script>
+    // Localização atual (feature 21): Geolocation API do
+    // navegador, sem chave de API. Devolve JSON
+    // {latitude, longitude} ou null (permissão negada, sem
+    // suporte ou timeout) — a lista segue sem distância.
+    window.renteLocalizacaoAtual = function () {
+      return new Promise(function (resolve) {
+        if (!navigator.geolocation) { resolve(null); return; }
+        navigator.geolocation.getCurrentPosition(
+          function (pos) {
+            resolve(JSON.stringify({
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude
+            }));
+          },
+          function () { resolve(null); },
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+        );
+      });
+    };
+  </script>
+  <script>
     // Lembretes (feature 13). Sem backend, quem dispara é o
     // aparelho: Notification API + timers, com os agendamentos
     // guardados no localStorage para reagendar ao reabrir o app.

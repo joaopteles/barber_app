@@ -15,10 +15,13 @@ import '../../../data/repositorio.dart';
 import '../../agendamento/domain/agenda.dart';
 import '../../agendamento/presentation/meus_agendamentos_page.dart';
 import '../../auth/domain/auth_repository.dart';
+import '../../barbearias/data/localizacao.dart';
+import '../../barbearias/domain/proximidade.dart';
 import '../../barbearias/presentation/barbearia_page.dart';
 import '../../lembretes/data/notificacoes_locais.dart';
 import '../../lembretes/domain/lembretes.dart';
 import '../../lembretes/presentation/cartao_lembretes.dart';
+import 'horarios_section.dart';
 
 /// Área do dono: painel do dia, link da barbearia e gestão.
 class GestaoPage extends StatefulWidget {
@@ -557,6 +560,45 @@ class _Gestao extends StatelessWidget {
             ),
           ),
         ),
+        const SecaoTitulo('Localização'),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.location_on, color: AppColors.ambar),
+            title: Text(
+              barbearia.endereco.isEmpty
+                  ? 'Endereço não informado'
+                  : barbearia.endereco,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              [
+                if (barbearia.bairro.isNotEmpty || barbearia.cidade.isNotEmpty)
+                  '${barbearia.bairro} · ${barbearia.cidade}',
+                coordenadasDaBarbearia(barbearia) != null
+                    ? 'Aparece na busca por proximidade'
+                    : 'Sem coordenadas: aparece depois das próximas',
+              ].join('\n'),
+            ),
+            trailing: const Icon(Icons.edit),
+            onTap: () async {
+              final editada = await showDialog<Barbearia>(
+                context: context,
+                builder: (_) => _ModalLocalizacao(barbearia: barbearia),
+              );
+              if (editada != null) {
+                repo.atualizarBarbearia(editada);
+                cubit.recarregar();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Localização salva.')),
+                  );
+                }
+              }
+            },
+          ),
+        ),
+        const SecaoTitulo('Horários'),
+        SecaoHorarios(barbearia: barbearia),
         const SecaoTitulo('Equipe'),
         GradeResponsiva(filhos: [
           for (final b in equipe)
@@ -748,6 +790,180 @@ class _Gestao extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xl),
       ],
+    );
+  }
+}
+
+/// Endereço e coordenadas da barbearia (feature 21): o dono
+/// informa para aparecer na lista pública e na busca por
+/// proximidade. "Usar minha localização atual" preenche
+/// latitude/longitude pelo navegador, sem digitar.
+class _ModalLocalizacao extends StatefulWidget {
+  const _ModalLocalizacao({required this.barbearia});
+  final Barbearia barbearia;
+
+  @override
+  State<_ModalLocalizacao> createState() => _ModalLocalizacaoState();
+}
+
+class _ModalLocalizacaoState extends State<_ModalLocalizacao> {
+  late final _endereco = TextEditingController(text: widget.barbearia.endereco);
+  late final _bairro = TextEditingController(text: widget.barbearia.bairro);
+  late final _cidade = TextEditingController(text: widget.barbearia.cidade);
+  late final _latitude = TextEditingController(
+    text: widget.barbearia.latitude?.toString().replaceAll('.', ',') ?? '',
+  );
+  late final _longitude = TextEditingController(
+    text: widget.barbearia.longitude?.toString().replaceAll('.', ',') ?? '',
+  );
+  bool _localizando = false;
+  String? _erro;
+
+  @override
+  void dispose() {
+    _endereco.dispose();
+    _bairro.dispose();
+    _cidade.dispose();
+    _latitude.dispose();
+    _longitude.dispose();
+    super.dispose();
+  }
+
+  Future<void> _usarMinhaLocalizacao() async {
+    setState(() {
+      _localizando = true;
+      _erro = null;
+    });
+    final coordenadas = await obterLocalizacaoAtual();
+    if (!mounted) return;
+    setState(() {
+      _localizando = false;
+      if (coordenadas == null) {
+        _erro = 'Não foi possível obter sua localização. '
+            'Confira a permissão do navegador.';
+      } else {
+        _latitude.text =
+            coordenadas.latitude.toStringAsFixed(6).replaceAll('.', ',');
+        _longitude.text =
+            coordenadas.longitude.toStringAsFixed(6).replaceAll('.', ',');
+      }
+    });
+  }
+
+  double? _numero(String texto) =>
+      double.tryParse(texto.trim().replaceAll(',', '.'));
+
+  void _salvar() {
+    final latTexto = _latitude.text.trim();
+    final lngTexto = _longitude.text.trim();
+    double? latitude;
+    double? longitude;
+    if (latTexto.isEmpty && lngTexto.isEmpty) {
+      // Sem coordenadas: continua na lista, depois das próximas.
+    } else {
+      latitude = _numero(latTexto);
+      longitude = _numero(lngTexto);
+      if (latitude == null ||
+          longitude == null ||
+          !Coordenadas(latitude: latitude, longitude: longitude).valida) {
+        setState(() => _erro =
+            'Informe latitude (-90 a 90) e longitude (-180 a 180) válidas, '
+                'ou deixe as duas vazias.');
+        return;
+      }
+    }
+    Navigator.of(context).pop(
+      widget.barbearia.copyWith(
+        endereco: _endereco.text.trim(),
+        bairro: _bairro.text.trim(),
+        cidade: _cidade.text.trim(),
+        latitude: latitude,
+        longitude: longitude,
+        limparCoordenadas: latitude == null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ModalRente(
+      titulo: 'Localização',
+      rotuloPrincipal: 'Salvar localização',
+      onPrincipal: _salvar,
+      conteudo: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _endereco,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Endereço',
+              prefixIcon: Icon(Icons.location_on),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _bairro,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Bairro'),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: TextField(
+                  controller: _cidade,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Cidade'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            icon: _localizando
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.my_location),
+            label: Text(
+              _localizando ? 'Localizando...' : 'Usar minha localização atual',
+            ),
+            onPressed: _localizando ? null : _usarMinhaLocalizacao,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _latitude,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Latitude'),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: TextField(
+                  controller: _longitude,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Longitude'),
+                ),
+              ),
+            ],
+          ),
+          if (_erro != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(_erro!, style: const TextStyle(color: AppColors.erro)),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -1117,6 +1333,7 @@ class _ModalAgendamentoManualState extends State<_ModalAgendamentoManual> {
       servico: _servico!,
       dia: _horario!,
       agendamentos: repo.agendamentos(widget.barbearia.id),
+      barbearia: widget.barbearia,
       permitirPassado: true,
     );
     if (!livres.contains(_horario)) {
@@ -1154,6 +1371,7 @@ class _ModalAgendamentoManualState extends State<_ModalAgendamentoManual> {
             servico: _servico!,
             dia: _dia,
             agendamentos: repo.agendamentos(widget.barbearia.id),
+            barbearia: widget.barbearia,
             permitirPassado: true,
           );
 

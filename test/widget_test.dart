@@ -120,15 +120,17 @@ void main() {
     expect(find.text('Gestão'), findsOneWidget);
   });
 
-  testWidgets('escolha Sou cliente leva para a área do cliente',
+  testWidgets('escolha Sou cliente leva para a lista de barbearias',
       (tester) async {
     _telaAlta(tester);
     await tester.pumpWidget(const RenteApp());
     await tester.pump();
-    await tester.tap(find.text('Agendar'));
+    await tester.tap(find.text('Ver barbearias'));
     await tester.pumpAndSettle();
-    expect(find.text('ÁREA DO CLIENTE'), findsNothing);
-    expect(find.text('DOM CORTE'), findsOneWidget);
+    expect(find.text('BARBEARIAS'), findsOneWidget);
+    expect(find.text('Buscar barbearia'), findsOneWidget);
+    expect(find.text('Dom Corte'), findsOneWidget);
+    expect(find.text('Studio Ouro'), findsOneWidget);
   });
 
   testWidgets('gestão: novo serviço pede nome, preço e duração juntos',
