@@ -473,14 +473,17 @@ void main() {
     );
     await tester.pump();
     await tester.scrollUntilVisible(
-      find.text('Cliente Manual'),
+      find.text('Cliente Manual').first,
       200,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Manual'), findsOneWidget);
+    // Cancelar mora no menu do atendimento (feature 17).
     await tester.tap(
-      find.byTooltip('Cancelar agendamento de Cliente Manual'),
+      find.byTooltip('Marcar atendimento de Cliente Manual'),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar agendamento'));
     await tester.pumpAndSettle();
     expect(find.text('Cancelar agendamento'), findsWidgets);
     await tester.tap(find.text('Cancelar agendamento').last);

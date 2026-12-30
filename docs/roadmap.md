@@ -112,23 +112,41 @@ Cada pessoa usa o **próprio Muse** conectado ao Rente — ninguém entra no Mus
 
 **Aceite:** Muse do cliente só enxerga os agendamentos dele; Muse do dono só enxerga a barbearia dele; agendamento feito por conversa ocupa o horário igual ao do app (mesma regra de conflito e de cancelamento). Depende da feature 9 (Firebase Auth + Firestore) e vira diferencial de venda da assinatura.
 
-### 17. Check-in, serviço extra e histórico (balanceamento)
-Registrado a pedido do João em 28/12/2026, **não implementar agora**:
+### 17. Check-in, serviço extra e histórico (balanceamento) ✅
+Registrado a pedido do João em 28/12/2026 e implementado em 30/12/2026:
 
-- **Check-in/conclusão**: barbeiro marca se o cliente compareceu ou faltou
-  ao fim do atendimento.
-- **Serviço extra na hora**: registrar serviço adicional realizado durante
-  o atendimento (ex.: cliente pediu barba além do corte agendado),
-  somando no valor/comissão.
-- **Histórico por cliente**: serviços feitos, barbeiros que atenderam,
-  frequência/recorrência e faltas.
-- **Histórico por barbeiro**: quantos clientes atendeu, quais serviços,
-  faturamento e recorrência, para balancear a agenda entre a equipe e
-  oferecer atendimento mais especializado.
+- **Check-in/conclusão/falta**: menu no card da agenda do dono marca
+  **Compareceu**, **Concluir + extras** ou **Faltou**, com selo no card.
+  Atendimento passado sem marcação aparece em **Sem marcação** (últimos
+  30 dias) e pode ser marcado depois; corrigir uma marcação vale.
+  Compareceu continua ocupando o horário; falta libera e não gera
+  receita. Quem faltou não avalia o atendimento.
+- **Serviço extra na hora**: ao concluir, extras da lista de serviços
+  da barbearia ou valor avulso (nome + valor), somando no valor do
+  atendimento, no faturamento do dia e na comissão do barbeiro
+  (cabeçalho de cada barbeiro na agenda mostra receita e comissão).
+- **Histórico por cliente**: tocar no cliente na agenda abre o
+  histórico dele na barbearia — atendimentos passados/futuros,
+  serviços e extras, concluídos, faltas, total gasto e última visita.
+  Mesmo cliente por conta ou pelo mesmo WhatsApp cai no mesmo
+  histórico (manual + com conta se juntam).
+- **Histórico por barbeiro e balanceamento**: seção **Equipe na
+  semana** na aba Hoje com atendimentos, receita, comissão e faltas
+  por barbeiro (barra de carga relativa); tocar abre o histórico do
+  barbeiro (semana, avaliações e atendimentos recentes). Também pelo
+  ícone de histórico na Equipe da Gestão.
+- **Privacidade**: histórico só na área do dono; nas regras, lista de
+  agendamentos continua escopada (dono da barbearia ou o próprio
+  cliente), status/extras só o dono altera e extras nunca vão para a
+  coleção pública `ocupacoes`.
 
-**Aceite:** concluir/faltar muda o status e alimenta os históricos;
-serviço extra entra no total do dia e na comissão; dono vê, por barbeiro
-e por cliente, atendimentos, serviços e recorrência num período.
+**Aceite:** marcar compareceu/faltou/concluído muda o status e o selo;
+extra soma em receita/comissão; histórico do cliente lista passados e
+faltas; cliente não acessa histórico alheio. As regras novas do
+`firestore.rules` (status válido, extras limitados, avaliação barrada
+para falta) precisam ser publicadas nos consoles QA (`navalha-qa`) e
+produção (`navalha-prod-485b0`); até lá as regras atuais já permitem a
+marcação pelo dono, porque ele já podia atualizar o agendamento.
 
 ## Fora do roadmap
 

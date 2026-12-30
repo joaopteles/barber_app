@@ -21,6 +21,8 @@ import '../../barbearias/presentation/barbearia_page.dart';
 import '../../lembretes/data/notificacoes_locais.dart';
 import '../../lembretes/domain/lembretes.dart';
 import '../../lembretes/presentation/cartao_lembretes.dart';
+import '../domain/historico.dart';
+import 'historico_page.dart';
 import 'horarios_section.dart';
 
 /// Área do dono: painel do dia, link da barbearia e gestão.
@@ -130,36 +132,250 @@ class _PainelDia extends StatelessWidget {
     }
   }
 
+  /// Check-in/falta/conclusão (feature 17) pelo menu do card.
+  Future<void> _marcar(
+    BuildContext context,
+    Agendamento agendamento,
+    StatusAgendamento status,
+  ) async {
+    final cubit = context.read<AppCubit>();
+    try {
+      await cubit.repo.marcarAtendimento(agendamento.id, status: status);
+      if (status == StatusAgendamento.falta) {
+        cancelarNotificacoesLocais(agendamento.id);
+      }
+      cubit.recarregar();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${agendamento.clienteNome}: ${rotuloStatus(status).toLowerCase()}.',
+            ),
+          ),
+        );
+      }
+    } on StateError catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    }
+  }
+
+  Widget _menuAtendimento(BuildContext context, Agendamento a) {
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.more_vert),
+      tooltip: 'Marcar atendimento de ${a.clienteNome}',
+      onSelected: (acao) async {
+        switch (acao) {
+          case 'compareceu':
+            await _marcar(context, a, StatusAgendamento.compareceu);
+          case 'concluir':
+            final ok = await mostrarConcluirAtendimento(
+              context,
+              barbearia: barbearia,
+              agendamento: a,
+            );
+            if (ok && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Atendimento de ${a.clienteNome} concluído.'),
+                ),
+              );
+            }
+          case 'falta':
+            await _marcar(context, a, StatusAgendamento.falta);
+          case 'historico':
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => HistoricoClientePage(
+                  barbearia: barbearia,
+                  referencia: a,
+                ),
+              ),
+            );
+          case 'cancelar':
+            await _confirmarCancelar(context, a);
+        }
+      },
+      itemBuilder: (context) => [
+        if (a.status != StatusAgendamento.compareceu &&
+            a.status != StatusAgendamento.concluido)
+          const PopupMenuItem(
+            value: 'compareceu',
+            child: ListTile(
+              leading: Icon(Icons.how_to_reg),
+              title: Text('Compareceu'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        PopupMenuItem(
+          value: 'concluir',
+          child: ListTile(
+            leading: const Icon(Icons.check_circle),
+            title: Text(
+              a.status == StatusAgendamento.concluido
+                  ? 'Editar extras'
+                  : 'Concluir + extras',
+            ),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+        if (a.status != StatusAgendamento.falta)
+          const PopupMenuItem(
+            value: 'falta',
+            child: ListTile(
+              leading: Icon(Icons.person_off),
+              title: Text('Faltou'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        const PopupMenuItem(
+          value: 'historico',
+          child: ListTile(
+            leading: Icon(Icons.history),
+            title: Text('Histórico do cliente'),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+        if (a.ocupaHorario)
+          const PopupMenuItem(
+            value: 'cancelar',
+            child: ListTile(
+              leading: Icon(Icons.event_busy, color: AppColors.erro),
+              title: Text('Cancelar agendamento'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _cartaoAtendimento(
+    BuildContext context,
+    Agendamento a,
+    List<Servico> servicos, {
+    bool mostrarData = false,
+  }) {
+    final servico = servicos.where((s) => s.id == a.servicoId).primeiroOuNulo;
+    return Card(
+      child: ListTile(
+        leading: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              formatarHora(a.inicio),
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            if (mostrarData)
+              Text(
+                formatarData(a.inicio),
+                style: const TextStyle(color: AppColors.cinza, fontSize: 11),
+              ),
+          ],
+        ),
+        title: Row(
+          children: [
+            Flexible(child: Text(a.clienteNome)),
+            if (a.manual) ...[
+              const SizedBox(width: AppSpacing.sm),
+              const Chip(
+                label: Text('Manual'),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ],
+            const SizedBox(width: AppSpacing.sm),
+            SeloStatus(status: a.status),
+          ],
+        ),
+        subtitle: Text(
+          [
+            servico?.nome ?? '',
+            for (final e in a.extras) '+ ${e.nome} ${formatarPreco(e.preco)}',
+            if (a.clienteTelefone.isNotEmpty) a.clienteTelefone,
+          ].where((t) => t.isNotEmpty).join(' · '),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              formatarPreco(valorAtendimento(a, servicos)),
+              style: const TextStyle(
+                color: AppColors.ambar,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            _menuAtendimento(context, a),
+          ],
+        ),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => HistoricoClientePage(
+              barbearia: barbearia,
+              referencia: a,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final repo = context.watch<AppCubit>().repo;
     final equipe = repo.barbeiros(barbearia.id);
     final servicos = repo.servicos(barbearia.id);
     final agora = DateTime.now();
-    final doDia = repo
-        .agendamentos(barbearia.id)
+    final todos = repo.agendamentos(barbearia.id);
+    // Agenda do dia com os estados da feature 17 (compareceu,
+    // concluído e faltou continuam visíveis; cancelado sai).
+    final doDia = todos
         .where((a) =>
             a.inicio.year == agora.year &&
             a.inicio.month == agora.month &&
             a.inicio.day == agora.day &&
-            a.status == StatusAgendamento.confirmado)
+            a.status != StatusAgendamento.cancelado)
         .toList()
       // Registro manual de horário já passado entra na posição
       // certa da agenda e no faturamento/comissão do dia.
       ..sort((a, b) => a.inicio.compareTo(b.inicio));
-    final faturamento = doDia.fold<double>(0, (soma, a) {
-      final s = servicos.where((x) => x.id == a.servicoId).primeiroOuNulo;
-      return soma + (s?.preco ?? 0);
-    });
-    final proximo = doDia.where((a) => a.inicio.isAfter(agora)).primeiroOuNulo;
+    // Faturamento = serviço + extras; falta não gera valor.
+    final faturamento = doDia.fold<double>(
+        0, (soma, a) => soma + valorAtendimento(a, servicos));
+    final atendimentosDia = doDia.where((a) => contaReceita(a.status)).length;
+    final proximo = doDia
+        .where((a) => a.ocupaHorario && a.inicio.isAfter(agora))
+        .primeiroOuNulo;
     // Lembretes do dono cobrem a agenda futura inteira, não só hoje.
-    final futuros = repo
-        .agendamentos(barbearia.id)
+    final futuros = todos
         .where((a) =>
             a.status == StatusAgendamento.confirmado &&
             a.clienteNome.isNotEmpty &&
             a.inicio.isAfter(agora))
         .toList();
+    // Passados sem marcação (últimos 30 dias): dá para marcar
+    // compareceu/concluído/faltou depois (feature 17).
+    final inicioHoje = DateTime(agora.year, agora.month, agora.day);
+    final semMarcacao = todos
+        .where((a) =>
+            a.status == StatusAgendamento.confirmado &&
+            a.inicio.isBefore(inicioHoje) &&
+            a.inicio.isAfter(inicioHoje.subtract(const Duration(days: 30))))
+        .toList()
+      ..sort((a, b) => b.inicio.compareTo(a.inicio));
+    // Balanceamento: carga da equipe na semana (segunda a domingo).
+    final inicioSemana = inicioHoje.subtract(Duration(days: agora.weekday - 1));
+    final cargaSemana = cargaEquipe(
+      equipe: equipe,
+      agendamentos: todos,
+      servicos: servicos,
+      inicio: inicioSemana,
+      fim: inicioSemana.add(const Duration(days: 7)),
+    );
+    final maiorCarga = cargaSemana.fold<int>(
+        0, (m, c) => c.atendimentos > m ? c.atendimentos : m);
 
     return ListView(
       padding: paddingPagina(context),
@@ -189,7 +405,7 @@ class _PainelDia extends StatelessWidget {
             Expanded(
               child: _CartaoNumero(
                 rotulo: 'Atendimentos',
-                valor: '${doDia.length}',
+                valor: '$atendimentosDia',
                 icone: Icons.event_note,
               ),
             ),
@@ -257,25 +473,29 @@ class _PainelDia extends StatelessWidget {
                   tamanho: 36,
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Text(
-                  barbeiro.nome,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                const Spacer(),
-                Text(
-                  formatarPreco(doDia
-                      .where((a) => a.barbeiroId == barbeiro.id)
-                      .fold<double>(0, (soma, a) {
-                    final s = servicos
-                        .where((x) => x.id == a.servicoId)
-                        .primeiroOuNulo;
-                    return soma + (s?.preco ?? 0);
-                  })),
-                  style: const TextStyle(
-                    color: AppColors.ambar,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    barbeiro.nome,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
+                // Receita do dia do barbeiro (serviço + extras) e
+                // a comissão dele: balanceamento de relance.
+                Builder(builder: (context) {
+                  final receita = doDia
+                      .where((a) => a.barbeiroId == barbeiro.id)
+                      .fold<double>(
+                          0, (soma, a) => soma + valorAtendimento(a, servicos));
+                  final comissao = receita * barbeiro.comissaoPercentual / 100;
+                  return Text(
+                    '${formatarPreco(receita)} · comissão '
+                    '${formatarPreco(comissao)}',
+                    style: const TextStyle(
+                      color: AppColors.ambar,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  );
+                }),
               ],
             ),
           ),
@@ -285,50 +505,59 @@ class _PainelDia extends StatelessWidget {
               style: TextStyle(color: AppColors.cinza),
             ),
           for (final a in doDia.where((a) => a.barbeiroId == barbeiro.id))
-            Card(
-              child: ListTile(
-                leading: Text(
-                  formatarHora(a.inicio),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                title: Row(
-                  children: [
-                    Flexible(child: Text(a.clienteNome)),
-                    if (a.manual) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      const Chip(
-                        label: Text('Manual'),
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    ],
-                  ],
-                ),
-                subtitle: Text(
-                  '${servicos.where((s) => s.id == a.servicoId).primeiroOuNulo?.nome ?? ''}'
-                  '${a.clienteTelefone.isEmpty ? '' : ' · ${a.clienteTelefone}'}',
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      formatarPreco(servicos
-                              .where((s) => s.id == a.servicoId)
-                              .primeiroOuNulo
-                              ?.preco ??
-                          0),
-                      style: const TextStyle(color: AppColors.ambar),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.event_busy, color: AppColors.erro),
-                      tooltip: 'Cancelar agendamento de ${a.clienteNome}',
-                      onPressed: () => _confirmarCancelar(context, a),
-                    ),
-                  ],
+            _cartaoAtendimento(context, a, servicos),
+        ],
+        if (semMarcacao.isNotEmpty) ...[
+          const SecaoTitulo('Sem marcação'),
+          Text(
+            '${semMarcacao.length} atendimento(s) passado(s) sem '
+            'marcação. Toque no menu para marcar compareceu, '
+            'concluído ou faltou.',
+            style: const TextStyle(color: AppColors.cinza),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          for (final a in semMarcacao.take(10))
+            _cartaoAtendimento(context, a, servicos, mostrarData: true),
+        ],
+        const SecaoTitulo('Equipe na semana'),
+        for (final carga in cargaSemana)
+          Card(
+            child: ListTile(
+              leading: AvatarRente(
+                nome: carga.barbeiro.nome,
+                fotoUrl: carga.barbeiro.fotoUrl,
+                tamanho: 36,
+              ),
+              title: Text(carga.barbeiro.nome),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${carga.atendimentos} atendimento(s) · '
+                    '${formatarPreco(carga.receita)} · comissão '
+                    '${formatarPreco(carga.comissao)}'
+                    '${carga.faltas > 0 ? ' · ${carga.faltas} falta(s)' : ''}',
+                  ),
+                  const SizedBox(height: 6),
+                  LinearProgressIndicator(
+                    value:
+                        maiorCarga == 0 ? 0 : carga.atendimentos / maiorCarga,
+                    color: AppColors.dourado,
+                    backgroundColor: AppColors.grafiteBorda,
+                  ),
+                ],
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => HistoricoBarbeiroPage(
+                    barbearia: barbearia,
+                    barbeiro: carga.barbeiro,
+                  ),
                 ),
               ),
             ),
-        ],
+          ),
         const SizedBox(height: AppSpacing.xl),
       ],
     );
@@ -633,16 +862,34 @@ class _Gestao extends StatelessWidget {
                   'comissão ${b.comissaoPercentual}%'
                   '${resumoBarbeiro(avaliacoes, b.id).temAvaliacoes ? ' · ★ ${formatarNota(resumoBarbeiro(avaliacoes, b.id).media)} (${resumoBarbeiro(avaliacoes, b.id).quantidade})' : ' · sem avaliações'}',
                 ),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline, color: AppColors.erro),
-                  tooltip: 'Excluir ${b.nome}',
-                  onPressed: () => _confirmarExcluir(
-                    context,
-                    titulo: 'Excluir barbeiro',
-                    nome: b.nome,
-                    futuros: _futuros(context, barbeiroId: b.id),
-                    excluir: () => repo.excluirBarbeiro(b.id),
-                  ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.history),
+                      tooltip: 'Histórico de ${b.nome}',
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => HistoricoBarbeiroPage(
+                            barbearia: barbearia,
+                            barbeiro: b,
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline,
+                          color: AppColors.erro),
+                      tooltip: 'Excluir ${b.nome}',
+                      onPressed: () => _confirmarExcluir(
+                        context,
+                        titulo: 'Excluir barbeiro',
+                        nome: b.nome,
+                        futuros: _futuros(context, barbeiroId: b.id),
+                        excluir: () => repo.excluirBarbeiro(b.id),
+                      ),
+                    ),
+                  ],
                 ),
                 onTap: () async {
                   final editado = await showDialog<Barbeiro>(

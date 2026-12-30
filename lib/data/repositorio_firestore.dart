@@ -198,6 +198,12 @@ Map<String, dynamic> agendamentoParaMap(Agendamento a) => {
       'fim': Timestamp.fromDate(a.fim),
       'status': a.status.name,
       'manual': a.manual,
+      // Extras da feature 17: nome/valor (+ serviço de origem).
+      // Nunca vão para `ocupacoes` (espelho público sem valores).
+      'extras': [
+        for (final e in a.extras)
+          {'nome': e.nome, 'preco': e.preco, 'servicoId': e.servicoId},
+      ],
     };
 
 /// Ocupação pública do horário (feature 19): espelho do
@@ -244,6 +250,15 @@ Agendamento agendamentoDeMap(String id, Map<String, dynamic> m) => Agendamento(
         orElse: () => StatusAgendamento.confirmado,
       ),
       manual: m['manual'] as bool? ?? false,
+      extras: [
+        for (final e in (m['extras'] as List? ?? const []))
+          if (e is Map)
+            ServicoExtra(
+              nome: e['nome'] as String? ?? '',
+              preco: (e['preco'] as num?)?.toDouble() ?? 0,
+              servicoId: e['servicoId'] as String?,
+            ),
+      ],
     );
 
 Map<String, dynamic> avaliacaoParaMap(Avaliacao a) => {
@@ -889,6 +904,48 @@ class RepositorioFirestore extends Repositorio {
       });
     });
     _cancelarLembretes(agendamentoId);
+  }
+
+  @override
+  Future<void> marcarAtendimento(
+    String agendamentoId, {
+    required StatusAgendamento status,
+    List<ServicoExtra>? extras,
+  }) async {
+    final atual = _agendamentos[agendamentoId];
+    if (atual == null) throw StateError('Agendamento não encontrado.');
+    validarMarcacao(agendamento: atual, status: status, extras: extras);
+    final marcado = atual.copyWith(status: status, extras: extras);
+    // Status + extras no agendamento e status espelhado na
+    // ocupação pública (sem extras/valores), na mesma escrita:
+    // as regras conferem o espelho contra o agendamento.
+    try {
+      final lote = _db.batch()
+        ..update(_db.collection('agendamentos').doc(agendamentoId), {
+          'status': status.name,
+          if (extras != null)
+            'extras': [
+              for (final e in extras)
+                {'nome': e.nome, 'preco': e.preco, 'servicoId': e.servicoId},
+            ],
+        })
+        ..set(_db.collection('ocupacoes').doc(agendamentoId),
+            ocupacaoParaMap(marcado));
+      await lote.commit();
+    } catch (e) {
+      ultimoErro = '$e';
+      throw StateError(
+        'Não foi possível marcar o atendimento. Tente de novo.',
+      );
+    }
+    _agendamentos[agendamentoId] = marcado;
+    _ocupacoes[agendamentoId] =
+        ocupacaoDeMap(agendamentoId, ocupacaoParaMap(marcado));
+    // Faltou/concluiu: lembrete futuro não faz mais sentido.
+    if (status == StatusAgendamento.falta ||
+        status == StatusAgendamento.concluido) {
+      _cancelarLembretes(agendamentoId);
+    }
   }
 
   /// Marca os lembretes do agendamento como cancelados na fila

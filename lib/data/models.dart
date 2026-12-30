@@ -7,7 +7,9 @@ extension PrimeiroOuNulo<T> on Iterable<T> {
 
 enum Papel { dono, barbeiro, cliente }
 
-enum StatusAgendamento { confirmado, cancelado, concluido, falta }
+/// Ciclo do atendimento (feature 17): confirmado → compareceu
+/// (check-in) → concluído; ou falta (no-show) e cancelado.
+enum StatusAgendamento { confirmado, compareceu, concluido, falta, cancelado }
 
 enum StatusAssinatura { teste, ativa, inadimplente }
 
@@ -267,6 +269,18 @@ class Servico {
   }
 }
 
+/// Serviço extra realizado na hora (feature 17): da lista de
+/// serviços da barbearia ([servicoId] preenchido) ou avulso
+/// (nome + valor digitados pelo dono). Soma no valor do
+/// atendimento, na receita do dia e na comissão do barbeiro.
+class ServicoExtra {
+  const ServicoExtra({required this.nome, required this.preco, this.servicoId});
+
+  final String nome;
+  final double preco;
+  final String? servicoId;
+}
+
 class Agendamento {
   const Agendamento({
     required this.id,
@@ -280,6 +294,7 @@ class Agendamento {
     this.clienteUid,
     this.status = StatusAgendamento.confirmado,
     this.manual = false,
+    this.extras = const [],
   });
 
   final String id;
@@ -300,7 +315,25 @@ class Agendamento {
   /// Criado pelo dono/barbeiro (telefone/presencial), não pelo cliente.
   final bool manual;
 
-  Agendamento copyWith({StatusAgendamento? status, String? clienteUid}) {
+  /// Serviços extras realizados na hora (feature 17).
+  final List<ServicoExtra> extras;
+
+  double get totalExtras => extras.fold<double>(0, (soma, e) => soma + e.preco);
+
+  /// Valor do atendimento: serviço agendado + extras.
+  double valorTotal(double precoServico) => precoServico + totalExtras;
+
+  /// Ocupa o horário na grade: confirmado e compareceu (check-in
+  /// antecipado) bloqueiam; falta/cancelado liberam.
+  bool get ocupaHorario =>
+      status == StatusAgendamento.confirmado ||
+      status == StatusAgendamento.compareceu;
+
+  Agendamento copyWith({
+    StatusAgendamento? status,
+    String? clienteUid,
+    List<ServicoExtra>? extras,
+  }) {
     return Agendamento(
       id: id,
       barbeariaId: barbeariaId,
@@ -313,6 +346,7 @@ class Agendamento {
       fim: fim,
       status: status ?? this.status,
       manual: manual,
+      extras: extras ?? this.extras,
     );
   }
 }

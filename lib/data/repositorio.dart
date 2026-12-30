@@ -44,6 +44,19 @@ abstract class Repositorio {
 
   void cancelarAgendamento(String agendamentoId);
 
+  /// Check-in/conclusão/falta (feature 17), só na área do dono:
+  /// marca o status e, ao concluir, grava os serviços extras
+  /// realizados. Atendimento passado sem marcação pode ser
+  /// marcado depois; corrigir uma marcação também vale.
+  /// Cancelado não pode ser marcado; extra exige nome e valor
+  /// >= 0 (máx. 10). No Firestore aguarda a gravação e propaga
+  /// erro sem deixar marcação fantasma no cache.
+  Future<void> marcarAtendimento(
+    String agendamentoId, {
+    required StatusAgendamento status,
+    List<ServicoExtra>? extras,
+  });
+
   /// Lembretes pendentes conhecidos (feature 13): criados ao
   /// agendar (cliente + dono, 1 dia e 2 horas antes) e marcados
   /// cancelados ao cancelar/remarcar. No Firestore é o cache da
@@ -171,12 +184,39 @@ void validarAvaliacao({
   if (agendamento.status == StatusAgendamento.cancelado) {
     throw StateError('Agendamento cancelado não pode ser avaliado.');
   }
+  if (agendamento.status == StatusAgendamento.falta) {
+    throw StateError('Quem faltou não avalia o atendimento.');
+  }
   if (!agendamento.fim.isBefore(DateTime.now()) &&
       agendamento.status != StatusAgendamento.concluido) {
     throw StateError('Avalie depois do atendimento.');
   }
   if (existente != null) {
     throw StateError('Este atendimento já foi avaliado.');
+  }
+}
+
+/// Regras da marcação de atendimento, iguais no seed e no Firestore.
+void validarMarcacao({
+  required Agendamento agendamento,
+  required StatusAgendamento status,
+  List<ServicoExtra>? extras,
+}) {
+  if (agendamento.status == StatusAgendamento.cancelado) {
+    throw StateError('Agendamento cancelado não pode ser marcado.');
+  }
+  if (status == StatusAgendamento.cancelado) {
+    throw StateError('Use cancelar para cancelar o agendamento.');
+  }
+  if (extras != null) {
+    if (extras.length > 10) {
+      throw StateError('No máximo 10 serviços extras por atendimento.');
+    }
+    for (final extra in extras) {
+      if (extra.nome.trim().isEmpty || extra.preco < 0) {
+        throw StateError('Serviço extra precisa de nome e valor válido.');
+      }
+    }
   }
 }
 
@@ -243,6 +283,42 @@ class RepositorioSeed extends Repositorio {
         clienteTelefone: '(31) 96666-3333',
         inicio: em(0, 15, 40),
         fim: em(0, 16, 10),
+      ),
+      // Histórico de demonstração (feature 17): concluído com
+      // extra, falta e visita anterior do mesmo cliente.
+      Agendamento(
+        id: 'ag5',
+        barbeariaId: 'b1',
+        barbeiroId: 'bar1',
+        servicoId: 's1',
+        clienteNome: 'Carlos M.',
+        clienteTelefone: '(31) 98888-1111',
+        inicio: em(-7, 10, 0),
+        fim: em(-7, 10, 30),
+        status: StatusAgendamento.concluido,
+        extras: const [ServicoExtra(nome: 'Barba', preco: 25, servicoId: 's2')],
+      ),
+      Agendamento(
+        id: 'ag6',
+        barbeariaId: 'b1',
+        barbeiroId: 'bar2',
+        servicoId: 's2',
+        clienteNome: 'Pedro H.',
+        clienteTelefone: '(31) 97777-2222',
+        inicio: em(-3, 11, 0),
+        fim: em(-3, 11, 20),
+        status: StatusAgendamento.falta,
+      ),
+      Agendamento(
+        id: 'ag7',
+        barbeariaId: 'b1',
+        barbeiroId: 'bar2',
+        servicoId: 's3',
+        clienteNome: 'Carlos M.',
+        clienteTelefone: '(31) 98888-1111',
+        inicio: em(-14, 14, 0),
+        fim: em(-14, 14, 50),
+        status: StatusAgendamento.concluido,
       ),
     ]);
   }
@@ -567,6 +643,25 @@ class RepositorioSeed extends Repositorio {
             _lembretes[j].copyWith(status: StatusLembrete.cancelado);
       }
     }
+  }
+
+  @override
+  Future<void> marcarAtendimento(
+    String agendamentoId, {
+    required StatusAgendamento status,
+    List<ServicoExtra>? extras,
+  }) async {
+    final i = _agendamentos.indexWhere((a) => a.id == agendamentoId);
+    if (i < 0) throw StateError('Agendamento não encontrado.');
+    validarMarcacao(
+      agendamento: _agendamentos[i],
+      status: status,
+      extras: extras,
+    );
+    _agendamentos[i] = _agendamentos[i].copyWith(
+      status: status,
+      extras: extras,
+    );
   }
 
   @override

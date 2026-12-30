@@ -47,10 +47,10 @@ List<DateTime> horariosLivres({
   final intervalos = barbearia == null
       ? jornada
       : intersecaoIntervalos(jornada, barbearia.intervalosNoDia(dia));
+  // Confirmado e compareceu (check-in) ocupam; falta/cancelado
+  // liberam o horário (feature 17).
   final ocupados = agendamentos
-      .where((a) =>
-          a.barbeiroId == barbeiro.id &&
-          a.status == StatusAgendamento.confirmado)
+      .where((a) => a.barbeiroId == barbeiro.id && a.ocupaHorario)
       .toList();
   final limite = agora ?? DateTime.now();
   final livres = <DateTime>[];

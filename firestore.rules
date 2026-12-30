@@ -24,6 +24,11 @@ rules_version = '2';
 // - Funcionamento e exceções de horário (feature 22) moram no
 //   documento da barbearia: leitura pública (cliente vê dia
 //   fechado/horário especial), escrita só do dono.
+// - Check-in/extras/histórico (feature 17): status e extras só
+//   o dono da barbearia altera (cliente só cancela o próprio);
+//   histórico de cliente é leitura do dono (lista escopada na
+//   barbearia dele) — cliente não lista histórico de outro.
+//   Extras nunca vão para `ocupacoes` (espelho público).
 // - Lembretes (feature 13): token FCM só do próprio usuário
 //   (tokensPush/{uid}); fila lembretesPendentes validada contra
 //   o agendamento real, leitura só do destinatário/dono, e
@@ -154,6 +159,7 @@ service cloud.firestore {
       // Sem conta (clienteUid nulo) ou logado agendando para si.
       // Manual é só do dono da barbearia, sem clienteUid.
       allow create: if request.resource.data.status == 'confirmado' &&
+        request.resource.data.get('extras', []).size() == 0 &&
         request.resource.data.clienteNome is string &&
         request.resource.data.clienteNome.size() > 1 &&
         request.resource.data.clienteTelefone is string &&
@@ -170,10 +176,16 @@ service cloud.firestore {
 
       allow update: if
         // Dono da barbearia gerencia, sem trocar barbearia/cliente.
+        // Check-in/conclusão/falta e extras (feature 17) são só
+        // dele: status válido e extras uma lista curta.
         (donoDe(resource.data.barbeariaId) &&
          request.resource.data.barbeariaId == resource.data.barbeariaId &&
          request.resource.data.get('clienteUid', null) ==
-           resource.data.get('clienteUid', null)) ||
+           resource.data.get('clienteUid', null) &&
+         request.resource.data.status in
+           ['confirmado', 'compareceu', 'concluido', 'falta', 'cancelado'] &&
+         request.resource.data.get('extras', []) is list &&
+         request.resource.data.get('extras', []).size() <= 10) ||
         // Cliente logado cancela o próprio (remarcar = cancelar
         // e agendar de novo).
         (logado() &&
@@ -248,6 +260,8 @@ service cloud.firestore {
           .data.clienteNome == request.resource.data.clienteNome &&
         get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
           .data.status != 'cancelado' &&
+        get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
+          .data.status != 'falta' &&
         get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
           .data.fim < request.time &&
         (get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))

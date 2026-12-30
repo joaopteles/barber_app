@@ -57,8 +57,7 @@ class MeusAgendamentosPage extends StatelessWidget {
     // Leitura rápida: próximo em destaque, futuros agrupados por
     // data, anteriores apagados e cancelados fora do caminho.
     final agora = DateTime.now();
-    bool ehFuturo(Agendamento a) =>
-        a.status == StatusAgendamento.confirmado && !a.fim.isBefore(agora);
+    bool ehFuturo(Agendamento a) => a.ocupaHorario && !a.fim.isBefore(agora);
     final futuros = itens.where((i) => ehFuturo(i.$2)).toList();
     final anteriores = itens
         .where((i) =>
@@ -218,7 +217,8 @@ class _CartaoConta extends StatelessWidget {
 /// futuro confirmado mantém remarcar/cancelar.
 bool podeAvaliar(Agendamento ag) =>
     ag.status == StatusAgendamento.concluido ||
-    (ag.status == StatusAgendamento.confirmado &&
+    ((ag.status == StatusAgendamento.confirmado ||
+            ag.status == StatusAgendamento.compareceu) &&
         ag.fim.isBefore(DateTime.now()));
 
 DateTime _dia(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -546,8 +546,7 @@ class _CartaoAgendamento extends StatelessWidget {
         .barbeiros(barbearia.id)
         .where((b) => b.id == ag.barbeiroId)
         .primeiroOuNulo;
-    final futuro = ag.status == StatusAgendamento.confirmado &&
-        !ag.fim.isBefore(DateTime.now());
+    final futuro = ag.ocupaHorario && !ag.fim.isBefore(DateTime.now());
     final cancelado = ag.status == StatusAgendamento.cancelado;
 
     final cartao = Card(

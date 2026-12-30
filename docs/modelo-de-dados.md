@@ -111,11 +111,12 @@ Os horários livres são calculados: jornada do dia − agendamentos existentes 
 | `precoCentavos` | int | Cópia no ato; pagamento é no local |
 | `inicio` | Timestamp | |
 | `fim` | Timestamp | `inicio + duracaoMin`, gravado para facilitar consulta de conflito |
-| `status` | string | `confirmado`, `cancelado`, `concluido`, `faltou` |
+| `status` | string | `confirmado`, `compareceu` (check-in), `concluido`, `falta`, `cancelado` (feature 17). Confirmado/compareceu ocupam o horário; falta/cancelado liberam. Só o dono marca compareceu/concluído/falta; cliente só cancela o próprio |
+| `extras` | list | Serviços extras realizados na hora (feature 17): `{nome, preco, servicoId?}` — da lista de serviços ou avulso. Somam no valor do atendimento, na receita do dia e na comissão; falta/cancelado não geram valor. Nunca vão para `ocupacoes` |
 | `origem` | string | `cliente` (app/link) ou `manual` (dono/barbeiro lançou) |
 | `criadoEm` / `atualizadoEm` | Timestamp | |
 
-Conflito de horário: antes de gravar, consultar agendamentos do barbeiro com `status == confirmado` e intervalo sobreposto. No Firestore isso é feito em transação na camada de dados (e, se um dia houver backend próprio/Cloud Functions, a validação definitiva mora lá).
+Conflito de horário: antes de gravar, consultar agendamentos do barbeiro que ocupam o horário (`confirmado`/`compareceu`) com intervalo sobreposto. Histórico por cliente/barbeiro (feature 17) é calculado no app a partir dos agendamentos da barbearia — leitura só do dono (lista escopada nas regras); cliente só lista os próprios, nunca o histórico de outro. No Firestore isso é feito em transação na camada de dados (e, se um dia houver backend próprio/Cloud Functions, a validação definitiva mora lá).
 
 ### `ocupacoes/{agendamentoId}`
 
@@ -127,7 +128,7 @@ Espelho público do agendamento para calcular horários livres sem expor o clien
 | `barbeiroId` | string | |
 | `servicoId` | string | |
 | `inicio` / `fim` | Timestamp | Iguais aos do agendamento |
-| `status` | string | Igual ao do agendamento; cancelado libera o horário |
+| `status` | string | Igual ao do agendamento (inclusive `compareceu`/`concluido`/`falta`); falta/cancelado liberam o horário. Sem extras nem valores |
 
 Sem `clienteNome`, `clienteTelefone` ou `clienteUid` — de propósito.
 
