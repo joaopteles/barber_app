@@ -135,7 +135,10 @@ class _PainelDia extends StatelessWidget {
             a.inicio.month == agora.month &&
             a.inicio.day == agora.day &&
             a.status == StatusAgendamento.confirmado)
-        .toList();
+        .toList()
+      // Registro manual de horário já passado entra na posição
+      // certa da agenda e no faturamento/comissão do dia.
+      ..sort((a, b) => a.inicio.compareTo(b.inicio));
     final faturamento = doDia.fold<double>(0, (soma, a) {
       final s = servicos.where((x) => x.id == a.servicoId).primeiroOuNulo;
       return soma + (s?.preco ?? 0);
@@ -987,8 +990,11 @@ class _ModalCancelamentoState extends State<_ModalCancelamento> {
 
 /// Agendamento manual (feature 8): dono/barbeiro lança cliente
 /// sem conta — nome + WhatsApp, serviço, barbeiro, dia e horário
-/// livre pela mesma regra do fluxo do cliente ([horariosLivres]).
-/// Ocupa o horário e aparece na agenda com selo "Manual".
+/// livre pela mesma regra do fluxo do cliente ([horariosLivres]),
+/// mas aceitando dia/horário passado para registrar atendimento
+/// já feito (registro e contabilidade). Ocupa o horário e aparece
+/// na agenda com selo "Manual"; passado de hoje conta no
+/// faturamento do dia.
 class _ModalAgendamentoManual extends StatefulWidget {
   const _ModalAgendamentoManual({required this.barbearia});
   final Barbearia barbearia;
@@ -999,8 +1005,17 @@ class _ModalAgendamentoManual extends StatefulWidget {
 }
 
 class _ModalAgendamentoManualState extends State<_ModalAgendamentoManual> {
+  /// Dias oferecidos: 30 para trás (registro) e 13 para frente.
+  static const _diasPassados = 30;
+  static const _diasFuturos = 13;
+  static const _larguraDia = 126.0;
+
   final _nome = TextEditingController();
   final _telefone = TextEditingController();
+  // Abre mostrando Ontem/Hoje/Amanhã: rolar para trás registra passado.
+  final _rolagemDias = ScrollController(
+    initialScrollOffset: (_diasPassados - 1) * _larguraDia,
+  );
   Servico? _servico;
   Barbeiro? _barbeiro;
   DateTime _dia = DateTime.now();
@@ -1011,6 +1026,7 @@ class _ModalAgendamentoManualState extends State<_ModalAgendamentoManual> {
   void dispose() {
     _nome.dispose();
     _telefone.dispose();
+    _rolagemDias.dispose();
     super.dispose();
   }
 
@@ -1034,12 +1050,14 @@ class _ModalAgendamentoManualState extends State<_ModalAgendamentoManual> {
     final cubit = context.read<AppCubit>();
     final repo = cubit.repo;
     // Reconfere na hora de salvar: horário ocupado ou fora da
-    // jornada não entra, igual ao fluxo do cliente.
+    // jornada não entra, igual ao fluxo do cliente. Passado é
+    // aceito aqui (registro de atendimento já feito).
     final livres = horariosLivres(
       barbeiro: _barbeiro!,
       servico: _servico!,
       dia: _horario!,
       agendamentos: repo.agendamentos(widget.barbearia.id),
+      permitirPassado: true,
     );
     if (!livres.contains(_horario)) {
       setState(() {
@@ -1076,6 +1094,7 @@ class _ModalAgendamentoManualState extends State<_ModalAgendamentoManual> {
             servico: _servico!,
             dia: _dia,
             agendamentos: repo.agendamentos(widget.barbearia.id),
+            permitirPassado: true,
           );
 
     return ModalRente(
@@ -1150,21 +1169,28 @@ class _ModalAgendamentoManualState extends State<_ModalAgendamentoManual> {
           SizedBox(
             height: 56,
             child: ListView.builder(
+              controller: _rolagemDias,
               scrollDirection: Axis.horizontal,
-              itemCount: 14,
+              itemExtent: _larguraDia,
+              itemCount: _diasPassados + 1 + _diasFuturos,
               itemBuilder: (context, i) {
-                final dia = DateTime.now().add(Duration(days: i));
+                final deslocamento = i - _diasPassados;
+                final dia =
+                    DateTime.now().add(Duration(days: deslocamento));
                 final selecionado = dia.year == _dia.year &&
                     dia.month == _dia.month &&
                     dia.day == _dia.day;
+                final rotulo = switch (deslocamento) {
+                  -1 => 'Ontem',
+                  0 => 'Hoje',
+                  1 => 'Amanhã',
+                  _ => formatarData(dia).split(',').first,
+                };
                 return Padding(
                   padding: const EdgeInsets.only(right: AppSpacing.sm),
                   child: ChoiceChip(
-                    label: Text(
-                      i == 0
-                          ? 'Hoje ${dia.day}/${dia.month}'
-                          : '${formatarData(dia)} ${dia.day}/${dia.month}',
-                    ),
+                    key: ValueKey('dia-manual-$deslocamento'),
+                    label: Text('$rotulo ${dia.day}/${dia.month}'),
                     selected: selecionado,
                     onSelected: (_) => setState(() {
                       _dia = dia;
@@ -1188,6 +1214,7 @@ class _ModalAgendamentoManualState extends State<_ModalAgendamentoManual> {
               children: [
                 for (final h in livres)
                   ChoiceChip(
+                    key: ValueKey('hora-manual-${h.toIso8601String()}'),
                     label: Text(formatarHora(h)),
                     selected: _horario == h,
                     onSelected: (_) => setState(() => _horario = h),

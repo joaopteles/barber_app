@@ -143,6 +143,52 @@ void main() {
     expect(livres(), contains(inicio));
   });
 
+  test('manual no passado: aceito sem conflito, bloqueado com conflito',
+      () {
+    // Agora é 11h da segunda: 9h já passou.
+    final agora = DateTime(2026, 1, 5, 11);
+    List<DateTime> livresCliente(List<Agendamento> ags) => horariosLivres(
+          barbeiro: barbeiro,
+          servico: corte,
+          dia: segunda,
+          agendamentos: ags,
+          agora: agora,
+        );
+    List<DateTime> livresManual(List<Agendamento> ags) => horariosLivres(
+          barbeiro: barbeiro,
+          servico: corte,
+          dia: segunda,
+          agendamentos: ags,
+          agora: agora,
+          permitirPassado: true,
+        );
+
+    // Cliente continua sem ver passado; manual vê desde o início
+    // da jornada.
+    expect(livresCliente(const []).first, DateTime(2026, 1, 5, 11, 10));
+    expect(livresManual(const []).first, DateTime(2026, 1, 5, 9));
+    expect(livresManual(const []), contains(DateTime(2026, 1, 5, 9, 30)));
+
+    // Conflito no passado bloqueia igual: ocupado 9h30–10h tira
+    // os inícios que sobrepõem, mantém os vizinhos livres.
+    final ocupado = Agendamento(
+      id: 'ag-passado',
+      barbeariaId: 'b1',
+      barbeiroId: 'bar1',
+      servicoId: 's1',
+      clienteNome: 'Já atendido',
+      inicio: DateTime(2026, 1, 5, 9, 30),
+      fim: DateTime(2026, 1, 5, 10),
+      manual: true,
+    );
+    final livres = livresManual([ocupado]);
+    expect(livres, contains(DateTime(2026, 1, 5, 9)));
+    expect(livres, isNot(contains(DateTime(2026, 1, 5, 9, 10))));
+    expect(livres, isNot(contains(DateTime(2026, 1, 5, 9, 30))));
+    expect(livres, isNot(contains(DateTime(2026, 1, 5, 9, 50))));
+    expect(livres, contains(DateTime(2026, 1, 5, 10)));
+  });
+
   test('preço da assinatura sobe por barbeiro adicional', () {
     expect(precoAssinatura(totalBarbeiros: 1), closeTo(39.90, 0.001));
     expect(precoAssinatura(totalBarbeiros: 3), closeTo(69.70, 0.001));

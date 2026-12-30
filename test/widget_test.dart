@@ -330,17 +330,118 @@ void main() {
       find.widgetWithText(TextField, 'WhatsApp com DDD'),
       '31999990000',
     );
-    // Amanhã (2º chip de dia) e primeiro horário livre dele.
-    await tester.tap(find.byType(ChoiceChip).at(1));
-    await tester.pumpAndSettle();
-    final horarios = find.byType(ChoiceChip);
-    expect(horarios, findsWidgets);
-    await tester.ensureVisible(horarios.at(14));
-    await tester.tap(horarios.at(14));
+    // Amanhã em diante (pula domingo fechado) e primeiro horário livre.
+    var horario = find.byWidgetPredicate(
+      (w) => w.key.toString().contains('hora-manual-'),
+    );
+    for (var d = 1; d <= 7 && horario.evaluate().isEmpty; d++) {
+      await tester.tap(find.byKey(ValueKey('dia-manual-$d')));
+      await tester.pumpAndSettle();
+      horario = find.byWidgetPredicate(
+        (w) => w.key.toString().contains('hora-manual-'),
+      );
+    }
+    expect(horario, findsWidgets);
+    await tester.ensureVisible(horario.first);
+    await tester.tap(horario.first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Agendar'));
     await tester.pumpAndSettle();
     expect(find.text('Agendamento criado.'), findsOneWidget);
+  });
+
+  testWidgets('hoje: manual em dia passado registra atendimento feito',
+      (tester) async {
+    _telaAlta(tester);
+    final repo = RepositorioSeed();
+    final cubit = AppCubit(repo, AuthRepositoryFake());
+    cubit.entrar(AuthRepositoryFake.emailDemo, AuthRepositoryFake.senhaDemo);
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: cubit,
+        child: MaterialApp(theme: renteTheme(), home: const GestaoPage()),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Novo agendamento'));
+    await tester.pumpAndSettle();
+    // Abre em Hoje, com Ontem ao lado para rolar/registrar passado.
+    expect(find.textContaining('Ontem'), findsOneWidget);
+    // "Hoje" também é o nome da aba atrás do modal.
+    expect(find.textContaining('Hoje'), findsWidgets);
+    expect(find.textContaining('Amanhã'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nome do cliente'),
+      'Cliente de Ontem',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'WhatsApp com DDD'),
+      '31999990000',
+    );
+    // Ontem para trás (pula domingo fechado) e primeiro horário livre.
+    var horario = find.byWidgetPredicate(
+      (w) => w.key.toString().contains('hora-manual-'),
+    );
+    for (var d = -1; d >= -7; d--) {
+      await tester.tap(find.byKey(ValueKey('dia-manual-$d')));
+      await tester.pumpAndSettle();
+      horario = find.byWidgetPredicate(
+        (w) => w.key.toString().contains('hora-manual-'),
+      );
+      if (horario.evaluate().isNotEmpty) break;
+    }
+    expect(horario, findsWidgets);
+    await tester.ensureVisible(horario.first);
+    await tester.tap(horario.first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Agendamento criado.'), findsOneWidget);
+    final hoje = DateTime.now();
+    final registro = repo
+        .agendamentos('b1')
+        .where((a) => a.clienteNome == 'Cliente de Ontem')
+        .single;
+    expect(registro.manual, isTrue);
+    expect(
+      registro.inicio.isBefore(DateTime(hoje.year, hoje.month, hoje.day)),
+      isTrue,
+    );
+  });
+
+  testWidgets('hoje: manual passado de hoje conta no faturamento',
+      (tester) async {
+    _telaAlta(tester);
+    final repo = RepositorioSeed();
+    final agora = DateTime.now();
+    repo.criarAgendamento(
+      barbeariaId: 'b1',
+      barbeiroId: 'bar1',
+      servicoId: 's1',
+      clienteNome: 'Atendido Cedo',
+      clienteTelefone: '(31) 99999-0000',
+      inicio: DateTime(agora.year, agora.month, agora.day, 0, 30),
+      duracaoMinutos: 30,
+      manual: true,
+    );
+    final cubit = AppCubit(repo, AuthRepositoryFake());
+    cubit.entrar(AuthRepositoryFake.emailDemo, AuthRepositoryFake.senhaDemo);
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: cubit,
+        child: MaterialApp(theme: renteTheme(), home: const GestaoPage()),
+      ),
+    );
+    await tester.pump();
+    // Seed de hoje soma R$ 95; o registro passado de R$ 35 entra junto.
+    expect(find.text('R\$ 130,00'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Atendido Cedo'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Atendido Cedo'), findsOneWidget);
+    expect(find.text('Manual'), findsOneWidget);
   });
 
   testWidgets('hoje: selo Manual e cancelar pelo dono libera', (tester) async {

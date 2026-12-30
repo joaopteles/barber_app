@@ -59,7 +59,7 @@ Dentro da antecedência configurada pelo dono; fora dela, só falando com a barb
 **Aceite:** cancelar dentro do prazo libera o horário; fora do prazo, a ação é bloqueada com mensagem clara do motivo.
 
 ### 8. Agendamento manual ✅
-Dono/barbeiro lança agendamento de cliente sem conta (nome + telefone).
+Dono/barbeiro lança agendamento de cliente sem conta (nome + telefone). Aceita dia/horário passado (últimos 30 dias) para registrar atendimento já feito, para registro e contabilidade; conflito, jornada e pausa continuam valendo, e registro passado de hoje entra no faturamento/comissão do dia. Fluxo do cliente segue só com horários futuros.
 
 **Aceite:** agendamento manual ocupa o horário igual ao do cliente e aparece na agenda com origem identificada.
 
