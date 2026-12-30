@@ -45,7 +45,7 @@ Perfil de quem fez login (implementado; coleção `users`). Cliente tem conta op
 | `bairro` / `cidade` | string | Exibidos na lista pública e usados na busca |
 | `latitude` / `longitude` | number? | Coordenadas públicas informadas pelo dono na gestão (feature 21), para ordenar a lista por proximidade e abrir o mapa (OpenStreetMap). Nulas = sem localização: aparece depois das com distância. Regras validam faixa (-90..90 / -180..180) e exigem as duas juntas ou as duas nulas |
 | `telefone` | string | |
-| `funcionamento` | map? | Horários por dia da semana (feature 22): chave `"1"`–`"7"` (segunda a domingo), valor lista de `{inicio, fim}` em minutos desde a meia-noite; dia ausente/vazio = fechado. Ausente no documento = padrão seg a sex 9h–12h/13h–19h, sábado 8h–16h, domingo fechado. Leitura pública, escrita só do dono |
+| `funcionamento` | map? | Intervalos de atendimento por dia da semana (features 22/24, modelo do Google): chave `"1"`–`"7"` (segunda a domingo), valor lista de `{inicio, fim}` em minutos desde a meia-noite — um ou mais intervalos por dia, sem conceito de pausa (almoço = buraco entre intervalos); dia ausente/vazio = fechado. Ausente no documento = padrão seg a sex 9h–12h/13h–19h, sábado 8h–16h, domingo fechado. Documento antigo no formato abre/pausa/volta/fecha é convertido na leitura. Leitura pública, escrita só do dono |
 | `excecoesHorario` | map? | Exceções por data `aaaa-mm-dd` (feature 22): `{tipo: fechado\|especial\|aberto, intervalos, motivo}`. Feriado fechado/aberto registra a decisão do dono; especial usa os intervalos daquele dia. Feriados nacionais vêm da BrasilAPI no app (cache local), não são gravados até o dono decidir; estadual/municipal é exceção manual |
 | `donoUid` | string? | `uid` do dono que criou (feature 19); nulo nas demo/legadas. As regras usam para impedir vincular perfil à barbearia de outra pessoa |
 | `slug` | string | Para o link compartilhável (ex.: `https://joaopteles.github.io/barber_app/#/b/barbearia-do-ze`; domínio próprio é placeholder futuro — `navalha.app` é de outra empresa, não usar). Único |
@@ -88,10 +88,7 @@ Horário de trabalho de um barbeiro num dia da semana. Um documento por barbeiro
 | `barbeiroId` | string | `uid` do barbeiro |
 | `diaSemana` | int | 1 = segunda … 7 = domingo (padrão Dart `DateTime.weekday`) |
 | `trabalha` | bool | |
-| `inicioMin` | int | Minutos desde 00:00. Ex.: 540 = 09:00 |
-| `fimMin` | int | Ex.: 1080 = 18:00 |
-| `pausaInicioMin` | int? | Almoço, opcional |
-| `pausaFimMin` | int? | |
+| `intervalos` | lista | Intervalos de atendimento do dia `{inicio, fim}` em minutos desde 00:00 (ex.: 540 = 09:00), um ou mais por dia, sem pausa — almoço é o buraco entre intervalos. No app atual a jornada mora no documento do barbeiro (`jornada`, mapa dia → intervalos), editável na gestão; formato antigo abre/pausa/volta/fecha migra na leitura |
 | `criadoEm` / `atualizadoEm` | Timestamp | |
 
 Os horários livres são calculados: jornada do dia − agendamentos existentes − duração do serviço escolhido. Não existe coleção de "slots" gravada.

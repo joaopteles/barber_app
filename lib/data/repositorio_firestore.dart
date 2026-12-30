@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../features/auth/domain/auth_repository.dart';
+import '../features/horarios/domain/intervalos.dart';
 import '../features/lembretes/domain/lembretes.dart';
 import 'models.dart';
 import 'repositorio.dart';
@@ -46,15 +47,9 @@ Map<String, dynamic> barbeariaParaMap(Barbearia b) => {
       },
     };
 
-List<(int, int)> _intervalosDe(Object? bruto) {
-  final lista = <(int, int)>[];
-  for (final i in (bruto as List? ?? const [])) {
-    if (i is Map && i['inicio'] is num && i['fim'] is num) {
-      lista.add(((i['inicio'] as num).toInt(), (i['fim'] as num).toInt()));
-    }
-  }
-  return lista;
-}
+/// Intervalos gravados, com migração do formato antigo
+/// abre/pausa/volta/fecha (ver intervalosDeBruto).
+List<(int, int)> _intervalosDe(Object? bruto) => intervalosDeBruto(bruto);
 
 /// Funcionamento gravado; documento antigo sem o campo usa o
 /// padrão (igual à jornada padrão, nada muda para quem já usa).
@@ -144,15 +139,10 @@ Barbeiro barbeiroDeMap(String id, Map<String, dynamic> m) {
   final jornadaBruta = (m['jornada'] as Map?) ?? {};
   final jornada = <int, List<(int, int)>>{};
   jornadaBruta.forEach((dia, intervalos) {
-    final lista = <(int, int)>[];
-    for (final i in (intervalos as List? ?? [])) {
-      final mapa = i as Map;
-      lista.add((
-        (mapa['inicio'] as num).toInt(),
-        (mapa['fim'] as num).toInt(),
-      ));
+    final numero = int.tryParse('$dia');
+    if (numero != null && numero >= 1 && numero <= 7) {
+      jornada[numero] = _intervalosDe(intervalos);
     }
-    jornada[int.parse('$dia')] = lista;
   });
   return Barbeiro(
     id: id,
@@ -974,14 +964,16 @@ class RepositorioFirestore extends Repositorio {
 
   @override
   Barbeiro adicionarBarbeiro(String barbeariaId, String nome,
-      {String? fotoUrl, int comissaoPercentual = 50}) {
+      {String? fotoUrl,
+      int comissaoPercentual = 50,
+      Map<int, List<(int, int)>>? jornada}) {
     final b = Barbeiro(
       comissaoPercentual: comissaoPercentual.clamp(0, 100),
       id: _novoId('bar'),
       barbeariaId: barbeariaId,
       nome: nome,
       fotoUrl: fotoUrl,
-      jornada: jornadaPadrao(),
+      jornada: jornada ?? jornadaPadrao(),
     );
     _barbeiros.add(b);
     _gravar('barbeiros', b.id, barbeiroParaMap(b));

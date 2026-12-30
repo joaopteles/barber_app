@@ -56,10 +56,10 @@ void main() {
         agora: DateTime(2026, 1, 1),
       );
 
-  test('grade respeita abertura, pausa e fechamento da barbearia', () {
+  test('grade respeita os intervalos da barbearia', () {
     final horarios = livres(barbeariaCom());
-    // Jornada do barbeiro é 8h–20h, mas a barbearia abre 9h,
-    // pausa 12h–13h e fecha 19h.
+    // Jornada do barbeiro é 8h–20h, mas a barbearia atende
+    // 9h–12h e 13h–19h.
     expect(horarios.first, DateTime(2026, 1, 5, 9));
     expect(horarios, isNot(contains(DateTime(2026, 1, 5, 8, 30))));
     expect(horarios, isNot(contains(DateTime(2026, 1, 5, 11, 40))));

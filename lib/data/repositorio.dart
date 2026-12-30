@@ -101,7 +101,9 @@ abstract class Repositorio {
   }) async =>
       0;
   Barbeiro adicionarBarbeiro(String barbeariaId, String nome,
-      {String? fotoUrl, int comissaoPercentual = 50});
+      {String? fotoUrl,
+      int comissaoPercentual = 50,
+      Map<int, List<(int, int)>>? jornada});
   Barbeiro salvarBarbeiro(Barbeiro barbeiro);
   Future<void> excluirBarbeiro(String barbeiroId);
   Future<void> excluirServico(String servicoId);
@@ -704,14 +706,16 @@ class RepositorioSeed extends Repositorio {
 
   @override
   Barbeiro adicionarBarbeiro(String barbeariaId, String nome,
-      {String? fotoUrl, int comissaoPercentual = 50}) {
+      {String? fotoUrl,
+      int comissaoPercentual = 50,
+      Map<int, List<(int, int)>>? jornada}) {
     final b = Barbeiro(
       comissaoPercentual: comissaoPercentual.clamp(0, 100),
       id: 'bar${_seq++}',
       barbeariaId: barbeariaId,
       nome: nome,
       fotoUrl: fotoUrl,
-      jornada: jornadaPadrao(),
+      jornada: jornada ?? jornadaPadrao(),
     );
     _barbeiros.add(b);
     return b;

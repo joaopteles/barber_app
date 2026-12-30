@@ -7,6 +7,7 @@ import '../../../core/design_system/widgets.dart';
 import '../../../data/models.dart';
 import '../../horarios/data/feriados_api.dart';
 import '../../horarios/domain/feriados.dart';
+import '../../horarios/domain/intervalos.dart';
 
 const _nomesDias = [
   'Segunda',
@@ -41,10 +42,11 @@ String resumoIntervalos(List<(int, int)> intervalos) {
   return intervalos.map((i) => '${_hora(i.$1)}–${_hora(i.$2)}').join(' · ');
 }
 
-/// Seção "Horários" da gestão (feature 22): funcionamento por
-/// dia da semana (abre/fecha, pausa de almoço, dia fechado) e
-/// calendário do mês com exceções — feriado, folga ou horário
-/// especial. Feriados nacionais vêm da BrasilAPI (cache local)
+/// Seção "Horários" da gestão: funcionamento por dia da semana
+/// no modelo do Google (um ou mais intervalos por dia, ou
+/// fechado — sem conceito de pausa) e calendário do mês com
+/// exceções — feriado, folga ou intervalos especiais naquele
+/// dia. Feriados nacionais vêm da BrasilAPI (cache local)
 /// marcados no calendário; fechar ou abrir em cada um é decisão
 /// do dono, nada fecha sozinho.
 class SecaoHorarios extends StatefulWidget {
@@ -129,10 +131,12 @@ class _SecaoHorariosState extends State<SecaoHorarios> {
               horizontal: AppSpacing.md,
               vertical: AppSpacing.sm,
             ),
-            child: Column(
-              children: [
-                for (var dia = 1; dia <= 7; dia++) _linhaDiaSemana(dia),
-              ],
+            child: EditorHorariosSemana(
+              horarios: _barbearia.funcionamento,
+              onSalvar: (novos) => _salvar(
+                _barbearia.copyWith(funcionamento: novos),
+                'Horários salvos.',
+              ),
             ),
           ),
         ),
@@ -247,61 +251,6 @@ class _SecaoHorariosState extends State<SecaoHorarios> {
         'Feriados marcados como fechado.',
       );
     }
-  }
-
-  Widget _linhaDiaSemana(int dia) {
-    final intervalos = _barbearia.funcionamento[dia] ?? const <(int, int)>[];
-    final aberto = intervalos.isNotEmpty;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 76,
-            child: Text(
-              _nomesDias[dia - 1],
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-          Switch(
-            value: aberto,
-            onChanged: (valor) {
-              final funcionamento = {..._barbearia.funcionamento};
-              if (valor) {
-                funcionamento[dia] =
-                    funcionamentoPadrao[dia] ?? const [(9 * 60, 19 * 60)];
-              } else {
-                funcionamento.remove(dia);
-              }
-              _salvar(
-                _barbearia.copyWith(funcionamento: funcionamento),
-                valor
-                    ? '${_nomesDias[dia - 1]} aberto.'
-                    : '${_nomesDias[dia - 1]} fechado.',
-              );
-            },
-          ),
-          Expanded(
-            child: aberto
-                ? _EditorIntervalos(
-                    intervalos: intervalos,
-                    onSalvar: (novos) {
-                      final funcionamento = {..._barbearia.funcionamento};
-                      funcionamento[dia] = novos;
-                      _salvar(
-                        _barbearia.copyWith(funcionamento: funcionamento),
-                        'Horário de ${_nomesDias[dia - 1].toLowerCase()} salvo.',
-                      );
-                    },
-                  )
-                : const Text(
-                    'Fechado',
-                    style: TextStyle(color: AppColors.cinza),
-                  ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _calendario(List<Feriado> feriadosAno) {
@@ -448,80 +397,244 @@ class _Legenda extends StatelessWidget {
   }
 }
 
-/// Editor de intervalos de um dia: abre, pausa de almoço
-/// opcional e fecha. Salva ao escolher cada horário, se a
-/// sequência fizer sentido.
-class _EditorIntervalos extends StatelessWidget {
-  const _EditorIntervalos({required this.intervalos, required this.onSalvar});
+/// Editor de horários da semana no modelo do Google: cada dia
+/// tem um ou mais intervalos de atendimento ou está fechado.
+/// Usado no funcionamento da barbearia e na jornada do barbeiro.
+class EditorHorariosSemana extends StatelessWidget {
+  const EditorHorariosSemana({
+    super.key,
+    required this.horarios,
+    required this.onSalvar,
+  });
 
-  final List<(int, int)> intervalos;
-  final void Function(List<(int, int)>) onSalvar;
+  /// Dia da semana (1=segunda ... 7=domingo) → intervalos.
+  /// Dia ausente/vazio = fechado.
+  final Map<int, List<(int, int)>> horarios;
+  final void Function(Map<int, List<(int, int)>>) onSalvar;
 
-  int get _abre => intervalos.first.$1;
-  int get _fecha => intervalos.last.$2;
-  bool get _temPausa => intervalos.length > 1;
-  int get _pausaInicio => intervalos.first.$2;
-  int get _pausaFim => intervalos.last.$1;
-
-  void _tentarSalvar(
-    BuildContext context, {
-    int? abre,
-    int? pausaInicio,
-    int? pausaFim,
-    int? fecha,
-    bool? comPausa,
-  }) {
-    final a = abre ?? _abre;
-    final f = fecha ?? _fecha;
-    final pausa = comPausa ?? _temPausa;
-    final pi = pausaInicio ?? (_temPausa ? _pausaInicio : 12 * 60);
-    final pf = pausaFim ?? (_temPausa ? _pausaFim : 13 * 60);
-    final valido = pausa ? (a < pi && pi < pf && pf < f) : a < f;
-    if (!valido) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Horários fora de ordem: abre, pausa e fecha '
-              'precisam estar em sequência.'),
-        ),
-      );
-      return;
+  void _salvarDia(int dia, List<(int, int)> intervalos) {
+    final novos = {...horarios};
+    if (intervalos.isEmpty) {
+      novos.remove(dia);
+    } else {
+      novos[dia] = intervalos;
     }
-    onSalvar(pausa ? [(a, pi), (pf, f)] : [(a, f)]);
+    onSalvar(novos);
+  }
+
+  Future<void> _aplicarAOutros(BuildContext context, int origem) async {
+    final destinos = await showDialog<Set<int>>(
+      context: context,
+      builder: (_) => _ModalAplicarDias(origem: origem),
+    );
+    if (destinos == null || destinos.isEmpty) return;
+    onSalvar(
+      aplicarIntervalosADias(horarios, origem: origem, destinos: destinos),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.xs,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    return Column(
       children: [
-        _BotaoHora(
-          rotulo: 'Abre',
-          minutos: _abre,
-          onEscolher: (m) => _tentarSalvar(context, abre: m),
-        ),
-        FilterChip(
-          label: const Text('Pausa'),
-          selected: _temPausa,
-          onSelected: (valor) => _tentarSalvar(context, comPausa: valor),
-        ),
-        if (_temPausa) ...[
-          _BotaoHora(
-            rotulo: 'Pausa',
-            minutos: _pausaInicio,
-            onEscolher: (m) => _tentarSalvar(context, pausaInicio: m),
-          ),
-          _BotaoHora(
-            rotulo: 'Volta',
-            minutos: _pausaFim,
-            onEscolher: (m) => _tentarSalvar(context, pausaFim: m),
+        for (var dia = 1; dia <= 7; dia++) ...[
+          if (dia > 1) const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 76,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      _nomesDias[dia - 1],
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: (horarios[dia] ?? const <(int, int)>[]).isEmpty
+                      ? const Padding(
+                          padding: EdgeInsets.only(top: 10),
+                          child: Text(
+                            'Fechado',
+                            style: TextStyle(color: AppColors.cinza),
+                          ),
+                        )
+                      : EditorIntervalosDia(
+                          intervalos: horarios[dia]!,
+                          chavePrefixo: 'dia-$dia',
+                          onSalvar: (novos) => _salvarDia(dia, novos),
+                        ),
+                ),
+                IconButton(
+                  key: ValueKey('aplicar-outros-$dia'),
+                  icon: const Icon(Icons.content_copy, size: 18),
+                  tooltip: 'Aplicar a outros dias',
+                  onPressed: () => _aplicarAOutros(context, dia),
+                ),
+                Column(
+                  children: [
+                    Switch(
+                      key: ValueKey('fechado-$dia'),
+                      value: (horarios[dia] ?? const <(int, int)>[]).isEmpty,
+                      onChanged: (fechado) => _salvarDia(
+                        dia,
+                        fechado
+                            ? const []
+                            : (funcionamentoPadrao[dia] ??
+                                const [(9 * 60, 18 * 60)]),
+                      ),
+                    ),
+                    const Text(
+                      'Fechado',
+                      style: TextStyle(color: AppColors.cinza, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
-        _BotaoHora(
-          rotulo: 'Fecha',
-          minutos: _fecha,
-          onEscolher: (m) => _tentarSalvar(context, fecha: m),
+      ],
+    );
+  }
+}
+
+class _ModalAplicarDias extends StatefulWidget {
+  const _ModalAplicarDias({required this.origem});
+  final int origem;
+
+  @override
+  State<_ModalAplicarDias> createState() => _ModalAplicarDiasState();
+}
+
+class _ModalAplicarDiasState extends State<_ModalAplicarDias> {
+  final _selecionados = <int>{};
+
+  @override
+  Widget build(BuildContext context) {
+    return ModalRente(
+      titulo: 'Aplicar a outros dias',
+      rotuloPrincipal: 'Aplicar',
+      onPrincipal: () => Navigator.of(context).pop(_selecionados),
+      conteudo: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var dia = 1; dia <= 7; dia++)
+            if (dia != widget.origem)
+              CheckboxListTile(
+                key: ValueKey('aplicar-dia-$dia'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(_nomesDias[dia - 1]),
+                value: _selecionados.contains(dia),
+                onChanged: (marcado) => setState(() {
+                  if (marcado == true) {
+                    _selecionados.add(dia);
+                  } else {
+                    _selecionados.remove(dia);
+                  }
+                }),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Intervalos de um dia: linhas "09:00 – 12:00" com x para
+/// remover e botão + para adicionar outro intervalo.
+class EditorIntervalosDia extends StatelessWidget {
+  const EditorIntervalosDia({
+    super.key,
+    required this.intervalos,
+    required this.onSalvar,
+    this.chavePrefixo = 'dia',
+  });
+
+  final List<(int, int)> intervalos;
+  final void Function(List<(int, int)>) onSalvar;
+
+  /// Prefixo das chaves dos botões (teste e acessibilidade).
+  final String chavePrefixo;
+
+  void _tentarSalvar(BuildContext context, List<(int, int)> novos) {
+    if (!intervalosValidos(novos)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Intervalo inválido: o início precisa ser '
+              'antes do fim, sem sobrepor outro intervalo.'),
+        ),
+      );
+      return;
+    }
+    onSalvar(normalizarIntervalos(novos));
+  }
+
+  void _adicionar(BuildContext context) {
+    // Nasce uma hora depois do último intervalo, para não
+    // encostar nele e fundir os dois.
+    final inicio = intervalos.isEmpty ? 9 * 60 : intervalos.last.$2 + 60;
+    final fim = inicio + 60;
+    if (fim > 24 * 60) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não cabe outro intervalo neste dia.')),
+      );
+      return;
+    }
+    _tentarSalvar(context, [...intervalos, (inicio, fim)]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < intervalos.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _BotaoHora(
+                  minutos: intervalos[i].$1,
+                  onEscolher: (m) => _tentarSalvar(context, [
+                    for (var j = 0; j < intervalos.length; j++)
+                      j == i ? (m, intervalos[j].$2) : intervalos[j],
+                  ]),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6),
+                  child: Text('–'),
+                ),
+                _BotaoHora(
+                  minutos: intervalos[i].$2,
+                  onEscolher: (m) => _tentarSalvar(context, [
+                    for (var j = 0; j < intervalos.length; j++)
+                      j == i ? (intervalos[j].$1, m) : intervalos[j],
+                  ]),
+                ),
+                IconButton(
+                  key: ValueKey('remover-intervalo-$chavePrefixo-$i'),
+                  icon: const Icon(Icons.close, size: 18),
+                  tooltip: 'Remover intervalo',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _tentarSalvar(context, [
+                    for (var j = 0; j < intervalos.length; j++)
+                      if (j != i) intervalos[j],
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        TextButton.icon(
+          key: ValueKey('adicionar-intervalo-$chavePrefixo'),
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('Adicionar intervalo'),
+          onPressed: () => _adicionar(context),
         ),
       ],
     );
@@ -529,13 +642,8 @@ class _EditorIntervalos extends StatelessWidget {
 }
 
 class _BotaoHora extends StatelessWidget {
-  const _BotaoHora({
-    required this.rotulo,
-    required this.minutos,
-    required this.onEscolher,
-  });
+  const _BotaoHora({required this.minutos, required this.onEscolher});
 
-  final String rotulo;
   final int minutos;
   final void Function(int) onEscolher;
 
@@ -544,19 +652,21 @@ class _BotaoHora extends StatelessWidget {
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         visualDensity: VisualDensity.compact,
+        // O tema usa largura mínima infinita (botão cheio); aqui
+        // o botão de hora é compacto, dentro da linha do intervalo.
+        minimumSize: const Size(0, 36),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
       onPressed: () async {
         final escolhido = await showTimePicker(
           context: context,
           initialTime: TimeOfDay(hour: minutos ~/ 60, minute: minutos % 60),
-          helpText: rotulo,
         );
         if (escolhido != null) {
           onEscolher(escolhido.hour * 60 + escolhido.minute);
         }
       },
-      child: Text('$rotulo ${_hora(minutos)}'),
+      child: Text(_hora(minutos)),
     );
   }
 }
@@ -636,7 +746,10 @@ class _ModalDiaState extends State<_ModalDia> {
         Navigator.of(context).pop(
           _ResultadoDia.excecao(
             ExcecaoHorario(
-              tipo: _tipo,
+              // Especial sem nenhum intervalo é dia fechado.
+              tipo: _tipo == TipoExcecaoHorario.especial && _especial.isEmpty
+                  ? TipoExcecaoHorario.fechado
+                  : _tipo,
               intervalos:
                   _tipo == TipoExcecaoHorario.especial ? _especial : const [],
               motivo: _motivo.text.trim(),
@@ -688,8 +801,9 @@ class _ModalDiaState extends State<_ModalDia> {
           ),
           if (_tipo == TipoExcecaoHorario.especial) ...[
             const SizedBox(height: AppSpacing.md),
-            _EditorIntervalos(
+            EditorIntervalosDia(
               intervalos: _especial,
+              chavePrefixo: 'especial',
               onSalvar: (novos) => setState(() => _especial = novos),
             ),
           ],

@@ -1,4 +1,5 @@
 import '../../../data/models.dart';
+import '../../horarios/domain/intervalos.dart';
 
 /// Interseção de dois conjuntos de intervalos [início, fim] em
 /// minutos: onde os dois estão abertos ao mesmo tempo.
@@ -31,7 +32,7 @@ List<(int, int)> intersecaoIntervalos(
 /// Por padrão só horários futuros (fluxo do cliente). Com
 /// [permitirPassado] (agendamento manual do dono, para registrar
 /// atendimento já feito), horários passados também entram — mas
-/// jornada, funcionamento, pausa, duração e conflito continuam
+/// jornada, funcionamento, duração e conflito continuam
 /// valendo.
 List<DateTime> horariosLivres({
   required Barbeiro barbeiro,
@@ -43,10 +44,14 @@ List<DateTime> horariosLivres({
   int passoMinutos = 10,
   bool permitirPassado = false,
 }) {
-  final jornada = barbeiro.jornada[dia.weekday] ?? const <(int, int)>[];
+  final jornada =
+      normalizarIntervalos(barbeiro.jornada[dia.weekday] ?? const []);
   final intervalos = barbearia == null
       ? jornada
-      : intersecaoIntervalos(jornada, barbearia.intervalosNoDia(dia));
+      : intersecaoIntervalos(
+          jornada,
+          normalizarIntervalos(barbearia.intervalosNoDia(dia)),
+        );
   // Confirmado e compareceu (check-in) ocupam; falta/cancelado
   // liberam o horário (feature 17).
   final ocupados = agendamentos

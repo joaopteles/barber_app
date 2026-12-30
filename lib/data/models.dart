@@ -42,7 +42,7 @@ class ExcecaoHorario {
 }
 
 /// Funcionamento padrão da barbearia (feature 22): seg a sex
-/// 9h–12h e 13h–19h (pausa de almoço), sábado 8h–16h, domingo
+/// 9h–12h e 13h–19h, sábado 8h–16h, domingo
 /// fechado. Igual à jornada padrão dos barbeiros, então
 /// barbearia antiga sem o campo não muda de comportamento.
 const Map<int, List<(int, int)>> funcionamentoPadrao = {
@@ -230,6 +230,7 @@ class Barbeiro {
     String? fotoUrl,
     bool limparFoto = false,
     int? comissaoPercentual,
+    Map<int, List<(int, int)>>? jornada,
   }) {
     return Barbeiro(
       id: id,
@@ -237,7 +238,7 @@ class Barbeiro {
       nome: nome ?? this.nome,
       papel: papel,
       comissaoPercentual: comissaoPercentual ?? this.comissaoPercentual,
-      jornada: jornada,
+      jornada: jornada ?? this.jornada,
       fotoUrl: limparFoto ? null : (fotoUrl ?? this.fotoUrl),
       nota: nota,
       especialidade: especialidade,

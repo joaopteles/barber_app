@@ -199,3 +199,13 @@ Pedido do João em 30/12/2026: "Vi que vc definiu uma comissão para cada barbei
 - **Regras**: comissão só o dono escreve (criar/editar barbeiro já era só do dono) e as regras do Firestore agora validam `comissaoPercentual` entre 0 e 100 — **publicar o `firestore.rules` atualizado nos consoles QA (`navalha-qa`) e produção (`navalha-prod-485b0`)**; até lá a edição já funciona pelas regras atuais.
 
 **Aceite:** editar a comissão muda resumo do dia, Equipe na semana, acumulados e histórico; percentual fora de 0–100 é barrado no modal; cada sub-aba mostra só a sua seção.
+
+### 24. Horários em intervalos, como no Google ✅
+Pedido do João em 30/12/2026: "Os horários de agendamento da barbearia ainda estão meio confusos. Não entendi a proposta de pausa e tudo mais. Poderia se inspirar no agendamento do Google por exemplo". Redesenhado no modelo do horário de funcionamento do Google: cada dia da semana tem um ou mais **intervalos** de atendimento (ex.: 09:00–12:00 e 13:00–19:00) ou está **fechado** (interruptor Fechado). Acabou o conceito de pausa — o almoço é o buraco entre dois intervalos. Botão **+ Adicionar intervalo**, **x** para remover e **Aplicar a outros dias** para copiar os intervalos de um dia para os escolhidos.
+
+- **Jornada do barbeiro no mesmo padrão**: editar/adicionar barbeiro ganhou a seção **Jornada** com o mesmo editor de intervalos por dia da semana (antes a jornada era só o padrão, sem edição).
+- **Calendário de exceções** continua, com a mesma linguagem: dia fechado ou intervalos especiais naquele dia (também com +/x), feriados marcados.
+- **Migração**: documento gravado no formato antigo abre/pausa/volta/fecha é convertido para intervalos na leitura, sem perder nada; ao salvar, já grava como lista de `{inicio, fim}`. O formato gravado atual não mudou, então **não precisa republicar o `firestore.rules`**.
+- Grade do cliente e agendamento manual respeitam os intervalos (interseção jornada × funcionamento, normalizada).
+
+**Aceite:** dois intervalos geram grade com buraco no almoço; adicionar/remover intervalo, aplicar a outros dias e interruptor Fechado funcionam na tela; formato antigo migra sem perder horário; exceção com intervalos limita a grade àquele dia.

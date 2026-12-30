@@ -985,6 +985,7 @@ class _GestaoState extends State<_Gestao> {
                   novo.nome.trim(),
                   fotoUrl: novo.fotoUrl,
                   comissaoPercentual: novo.comissaoPercentual,
+                  jornada: novo.jornada,
                 );
                 cubit.recarregar();
               }
@@ -1497,6 +1498,12 @@ class _ModalBarbeiroState extends State<_ModalBarbeiro> {
   bool _semFoto = false;
   String? _erro;
 
+  /// Jornada editada no modal, no mesmo padrão de intervalos
+  /// do funcionamento da barbearia. Só grava ao salvar.
+  late Map<int, List<(int, int)>> _jornada = {
+    for (final e in widget.barbeiro.jornada.entries) e.key: [...e.value],
+  };
+
   String? get _fotoAtual {
     if (_semFoto) return null;
     if (_fotoDataUrl != null) return _fotoDataUrl;
@@ -1549,6 +1556,7 @@ class _ModalBarbeiroState extends State<_ModalBarbeiro> {
         fotoUrl: foto,
         limparFoto: foto == null,
         comissaoPercentual: comissao,
+        jornada: _jornada,
       ),
     );
   }
@@ -1611,6 +1619,24 @@ class _ModalBarbeiroState extends State<_ModalBarbeiro> {
               labelText: 'Comissão (%)',
               prefixIcon: Icon(Icons.percent),
             ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            leading: const Icon(Icons.schedule, color: AppColors.ambar),
+            title: const Text(
+              'Jornada',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              'Hoje: ${resumoIntervalos(_jornada[DateTime.now().weekday] ?? const [])}',
+            ),
+            children: [
+              EditorHorariosSemana(
+                horarios: _jornada,
+                onSalvar: (novos) => setState(() => _jornada = novos),
+              ),
+            ],
           ),
           if (_erro != null) ...[
             const SizedBox(height: AppSpacing.sm),
