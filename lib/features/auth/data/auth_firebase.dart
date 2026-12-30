@@ -150,6 +150,26 @@ class AuthRepositoryFirebase extends AuthRepository {
   }
 
   @override
+  Future<void> recuperarSenha({required String email}) async {
+    if (!emailValido(email)) {
+      throw const AuthException('Informe um e-mail válido.');
+    }
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on fb.FirebaseAuthException catch (e) {
+      // Não revela se a conta existe: e-mail sem conta recebe a
+      // mesma confirmação de quem tem conta.
+      if (e.code == 'user-not-found') return;
+      if (e.code == 'too-many-requests') {
+        throw const AuthException(
+          'Muitas tentativas. Aguarde um pouco e tente de novo.',
+        );
+      }
+      throw _traduzir(e);
+    }
+  }
+
+  @override
   Future<Usuario> entrarComGoogle() => _entrarComGoogle(Papel.dono);
 
   @override

@@ -160,6 +160,11 @@ class AppCubit extends Cubit<AppState> {
     return _aposLogin(usuario);
   }
 
+  /// "Esqueci a senha": envia o e-mail de redefinição. Não revela
+  /// se a conta existe (ver AuthRepository.recuperarSenha).
+  Future<void> recuperarSenha(String email) =>
+      auth.recuperarSenha(email: email);
+
   /// Cadastro de cliente (opcional): conta sem barbearia, só
   /// para ver os próprios agendamentos em qualquer aparelho.
   Future<Usuario> cadastrarCliente({

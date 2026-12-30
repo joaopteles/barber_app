@@ -29,7 +29,9 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   bool _criandoConta = false;
   bool _carregando = false;
+  bool _senhaVisivel = false;
   String? _erro;
+  String? _aviso;
 
   final _nome = TextEditingController();
   final _nomeBarbearia = TextEditingController();
@@ -145,15 +147,38 @@ class _LoginPageState extends State<LoginPage> {
             const SizedBox(height: AppSpacing.md),
             TextField(
               controller: _senha,
-              obscureText: true,
-              decoration: const InputDecoration(
+              obscureText: !_senhaVisivel,
+              decoration: InputDecoration(
                 labelText: 'Senha',
-                prefixIcon: Icon(Icons.lock),
+                prefixIcon: const Icon(Icons.lock),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _senhaVisivel
+                        ? Icons.visibility_off
+                        : Icons.visibility,
+                  ),
+                  tooltip:
+                      _senhaVisivel ? 'Ocultar senha' : 'Mostrar senha',
+                  onPressed: () =>
+                      setState(() => _senhaVisivel = !_senhaVisivel),
+                ),
               ),
             ),
+            if (!_criandoConta)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _carregando ? null : _esqueciSenha,
+                  child: const Text('Esqueci a senha'),
+                ),
+              ),
             if (_erro != null) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(_erro!, style: const TextStyle(color: AppColors.erro)),
+            ],
+            if (_aviso != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(_aviso!, style: const TextStyle(color: AppColors.sucesso)),
             ],
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
@@ -196,6 +221,7 @@ class _LoginPageState extends State<LoginPage> {
               onPressed: () => setState(() {
                 _criandoConta = !_criandoConta;
                 _erro = null;
+                _aviso = null;
               }),
               child: Text(
                 _criandoConta ? 'Já tenho conta' : 'Criar conta',
@@ -247,11 +273,72 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  /// "Esqueci a senha": pede o e-mail (já preenchido com o que
+  /// estiver no campo) e envia o link de redefinição. A
+  /// confirmação é a mesma exista conta ou não.
+  Future<void> _esqueciSenha() async {
+    final emailRecuperacao = TextEditingController(text: _email.text.trim());
+    final email = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Recuperar senha'),
+        content: TextField(
+          controller: emailRecuperacao,
+          keyboardType: TextInputType.emailAddress,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'E-mail',
+            prefixIcon: Icon(Icons.email),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(context).pop(emailRecuperacao.text.trim()),
+            child: const Text('Enviar'),
+          ),
+        ],
+      ),
+    );
+    if (email == null || !mounted) return;
+    if (!emailValido(email)) {
+      setState(() {
+        _erro = 'Informe um e-mail válido.';
+        _aviso = null;
+      });
+      return;
+    }
+    setState(() {
+      _carregando = true;
+      _erro = null;
+      _aviso = null;
+    });
+    try {
+      await context.read<AppCubit>().recuperarSenha(email);
+      if (!mounted) return;
+      setState(() => _aviso =
+          'Se houver conta com esse e-mail, enviamos o link de redefinição.');
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _erro = e.mensagem);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _erro = 'Não consegui enviar agora. Tente de novo.');
+      }
+    } finally {
+      if (mounted) setState(() => _carregando = false);
+    }
+  }
+
   Future<void> _enviar() async {
     final cubit = context.read<AppCubit>();
     setState(() {
       _carregando = true;
       _erro = null;
+      _aviso = null;
     });
     try {
       final Usuario usuario;

@@ -97,6 +97,17 @@ abstract class AuthRepository {
 
   Future<Usuario> entrarComGoogle();
 
+  /// Envia o e-mail de redefinição de senha ("esqueci a senha").
+  /// Não revela se a conta existe: e-mail sem conta também
+  /// "funciona" do ponto de vista de quem pediu. O padrão é o
+  /// comportamento do modo demo/fake — recuperação de verdade só
+  /// com o Firebase conectado.
+  Future<void> recuperarSenha({required String email}) async {
+    throw const AuthException(
+      'Recuperação de senha disponível só com o Firebase conectado.',
+    );
+  }
+
   /// Cadastro de cliente: conta sem barbearia, papel cliente.
   /// Implementações podem sobrescrever para já gravar o perfil
   /// como cliente; o padrão cadastra e ajusta o perfil.
@@ -128,6 +139,10 @@ abstract class AuthRepository {
   Future<void> sair();
 }
 
+/// Formato de e-mail aceito no cadastro e na recuperação de senha.
+bool emailValido(String email) =>
+    RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim());
+
 /// Validação pura do cadastro (testável sem UI nem rede).
 /// Retorna a mensagem de erro ou null se estiver tudo certo.
 String? validarCadastro({
@@ -136,8 +151,7 @@ String? validarCadastro({
   required String senha,
 }) {
   if (nome.trim().length < 2) return 'Informe seu nome.';
-  final emailOk = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim());
-  if (!emailOk) return 'Informe um e-mail válido.';
+  if (!emailValido(email)) return 'Informe um e-mail válido.';
   if (senha.length < 6) return 'A senha precisa de pelo menos 6 caracteres.';
   return null;
 }
