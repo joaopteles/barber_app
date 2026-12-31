@@ -26,7 +26,9 @@ void _telaAlta(WidgetTester tester) {
 }
 
 Future<void> _abrirGestao(WidgetTester tester) async {
-  await tester.tap(find.text('Gestão'));
+  await tester.tap(find.text('Ajustes'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Equipe e comissões'));
   await tester.pumpAndSettle();
 }
 
@@ -70,39 +72,47 @@ void main() {
     expect(exagerado.comissaoPercentual, 100);
   });
 
-  testWidgets('gestão dividida em sub-abas, uma seção por vez', (tester) async {
+  testWidgets('ajustes em menu agrupado, uma página por item', (tester) async {
     _telaAlta(tester);
     await tester.pumpWidget(_appDono(RepositorioSeed()));
     await tester.pump();
-    await _abrirGestao(tester);
+    await tester.tap(find.text('Ajustes'));
+    await tester.pumpAndSettle();
 
-    // Equipe é a primeira: barbeiros e comissões, sem serviços.
+    // Menu: bate o olho e acha, agrupado.
+    expect(find.text('MINHA BARBEARIA'), findsOneWidget);
+    expect(find.text('Equipe e comissões'), findsOneWidget);
+    expect(find.text('Serviços'), findsOneWidget);
+    expect(find.text('Horários'), findsOneWidget);
+    expect(find.text('Avaliações'), findsOneWidget);
+    expect(find.text('Plano e dados'), findsOneWidget);
+    expect(find.text('Endereço e cancelamento'), findsOneWidget);
+    expect(find.text('Sair'), findsOneWidget);
+
+    await tester.tap(find.text('Equipe e comissões'));
+    await tester.pumpAndSettle();
     expect(find.text('Rafael Souza'), findsWidgets);
     expect(find.text('COMISSÕES'), findsOneWidget);
     expect(find.text('Adicionar serviço'), findsNothing);
-    expect(find.text('LOCALIZAÇÃO'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Serviços'));
+    await tester.tap(find.text('Serviços'));
     await tester.pumpAndSettle();
     expect(find.text('Adicionar serviço'), findsOneWidget);
-    expect(find.text('Rafael Souza'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Horários da barbearia'));
+    await tester.tap(find.text('Horários'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Barbearia hoje:'), findsOneWidget);
-    expect(find.text('Adicionar serviço'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Avaliações'));
+    await tester.tap(find.text('Plano e dados'));
     await tester.pumpAndSettle();
-    expect(find.text('AVALIAÇÕES'), findsOneWidget);
-
-    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Ajustes'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Ajustes'));
-    await tester.pumpAndSettle();
-    expect(find.text('LOCALIZAÇÃO'), findsOneWidget);
-    expect(find.textContaining('Plano Rente'), findsOneWidget);
-    expect(find.text('Sair'), findsOneWidget);
+    expect(find.textContaining('Plano Rente'), findsWidgets);
+    expect(find.text('Cancelar assinatura'), findsOneWidget);
   });
 
   testWidgets('comissões acumuladas alternam semana e mês', (tester) async {

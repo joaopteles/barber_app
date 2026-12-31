@@ -79,7 +79,9 @@ void main() {
 
     await tester.pumpWidget(_appDono(repo));
     await tester.pump();
-    await tester.tap(find.text('Gestão'));
+    await tester.tap(find.text('Ajustes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Equipe e comissões'));
     await tester.pumpAndSettle();
 
     // Equipe: resumo de hoje por barbeiro e aviso fora do horário.
@@ -103,10 +105,12 @@ void main() {
     await tester.tap(find.text('Voltar'));
     await tester.pumpAndSettle();
 
-    // Sub-aba da barbearia diz que é quando ela abre.
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Horários da barbearia'));
+    // Página de horários diz que é quando ela abre.
+    await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('HORÁRIOS DA BARBEARIA'), findsOneWidget);
+    await tester.tap(find.text('Horários'));
+    await tester.pumpAndSettle();
+    expect(find.text('HORÁRIOS DA BARBEARIA'), findsWidgets);
     expect(find.textContaining('Barbearia hoje:'), findsOneWidget);
     expect(
       find.textContaining('Quando a barbearia abre'),

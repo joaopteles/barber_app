@@ -117,7 +117,7 @@ void main() {
     expect(find.text('QA'), findsOneWidget);
     expect(find.text('Faturamento'), findsOneWidget);
     expect(find.text('Meu link'), findsOneWidget);
-    expect(find.text('Gestão'), findsOneWidget);
+    expect(find.text('Ajustes'), findsOneWidget);
   });
 
   testWidgets('escolha Sou cliente leva para a lista de barbearias',
@@ -138,9 +138,9 @@ void main() {
     _telaAlta(tester);
     await tester.pumpWidget(_appDono(const GestaoPage()));
     await tester.pump();
-    await tester.tap(find.text('Gestão'));
+    await tester.tap(find.text('Ajustes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Serviços'));
+    await tester.tap(find.text('Serviços'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Adicionar serviço'),
@@ -178,9 +178,9 @@ void main() {
     _telaAlta(tester);
     await tester.pumpWidget(_appDono(const GestaoPage()));
     await tester.pump();
-    await tester.tap(find.text('Gestão'));
+    await tester.tap(find.text('Ajustes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Serviços'));
+    await tester.tap(find.text('Serviços'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byTooltip('Excluir Corte'),
@@ -203,7 +203,9 @@ void main() {
     _telaAlta(tester);
     await tester.pumpWidget(_appDono(const GestaoPage()));
     await tester.pump();
-    await tester.tap(find.text('Gestão'));
+    await tester.tap(find.text('Ajustes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Equipe e comissões'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rafael Souza').first);
     await tester.pumpAndSettle();
@@ -299,14 +301,18 @@ void main() {
     _telaAlta(tester);
     await tester.pumpWidget(_appDono(const GestaoPage()));
     await tester.pump();
-    await tester.tap(find.text('Gestão'));
+    await tester.tap(find.text('Ajustes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Equipe e comissões'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Excluir Rafael Souza'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Excluir'));
     await tester.pumpAndSettle();
     expect(find.text('Rafael Souza'), findsNothing);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Serviços'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Serviços'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byTooltip('Excluir Barba'),

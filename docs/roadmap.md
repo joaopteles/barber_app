@@ -402,3 +402,19 @@ Pedido do João em 31/12/2026: "Só ajustaria pra não precisar de ter expansion
 - **Regras**: `firestore.rules` atualizado (listagem/vínculo pelo WhatsApp do perfil) — **publicar nos consoles QA (`navalha-qa`) e produção (`navalha-prod-485b0`)**. Agendamento antigo sem `clienteTelefoneDigitos` ganha o campo quando o dono abre o painel uma vez (backfill); até lá, o vínculo pelo WhatsApp não o encontra.
 
 **Aceite:** aba de horários sem ExpansionTile; passado manual/sem conta aparece em Anteriores após buscar pelo WhatsApp logado e pode ser avaliado; sem conta neste aparelho e logado em outro aparelho o passado continua visível com Avaliar.
+
+### 36. Analytics e Crashlytics (MVP)
+Item de MVP aprovado pelo João em 31/12/2026; só registrado neste
+pacote, sem implementar ainda.
+
+- **Analytics no PWA**: funil de cadastro da barbearia e de
+  agendamento do cliente (começou, escolheu serviço/barbeiro/
+  horário, confirmou, abandonou onde), para saber onde as pessoas
+  desistem. Sem dado pessoal nos eventos (nada de nome/WhatsApp).
+- **Crashlytics**: completo nos apps das lojas (feature 15); na
+  web é limitado — avaliar captura de erros JS/Flutter web
+  equivalente enquanto o PWA for o canal principal.
+
+**Aceite:** funil cadastro/agendamento visível com abandono por
+etapa; crash de loja chega com stack trace; nenhum evento carrega
+dado pessoal.

@@ -190,9 +190,9 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.text('Gestão'));
+    await tester.tap(find.text('Ajustes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Avaliações'));
+    await tester.tap(find.text('Avaliações'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('AVALIAÇÕES'),

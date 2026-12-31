@@ -91,7 +91,7 @@ class _GestaoPageState extends State<GestaoPage> {
           ),
           NavigationDestination(
             icon: Icon(Icons.settings),
-            label: 'Gestão',
+            label: 'Ajustes',
           ),
         ],
       ),
@@ -424,7 +424,7 @@ class _PainelDia extends StatelessWidget {
                     : 'Assinatura vencida, em carência',
               ),
               subtitle: const Text(
-                'Veja o Plano Rente em Gestão → Ajustes. '
+                'Veja o Plano Rente em Ajustes → Plano e dados. '
                 'Exportar dados continua liberado.',
               ),
             ),
@@ -722,19 +722,118 @@ class _MeuLink extends StatelessWidget {
   }
 }
 
-/// Gestão dividida em sub-abas (Equipe, Serviços, Horários,
-/// Avaliações, Ajustes) para não virar uma tela cheia: cada
-/// seção aparece sozinha, escaneável de relance.
-class _Gestao extends StatefulWidget {
+/// Ajustes do dono: menu agrupado e curto — abre, bate o olho
+/// e acha. Cada item abre sua página; nada de sub-abas cheias.
+/// Seções: 0 Equipe, 1 Serviços, 2 Horários, 3 Avaliações,
+/// 4 Plano e dados, 5 Barbearia (endereço/cancelamento).
+class _Gestao extends StatelessWidget {
   const _Gestao({required this.barbearia});
   final Barbearia barbearia;
 
   @override
-  State<_Gestao> createState() => _GestaoState();
+  Widget build(BuildContext context) {
+    final cubit = context.watch<AppCubit>();
+    Widget item(
+      IconData icone,
+      String titulo,
+      String subtitulo,
+      int secao,
+    ) {
+      return Card(
+        child: ListTile(
+          leading: Icon(icone, color: AppColors.ambar),
+          title: Text(
+            titulo,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          subtitle: Text(subtitulo),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  _SecaoGestaoPage(barbearia: barbearia, secao: secao),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: paddingPagina(context),
+      children: [
+        const SecaoTitulo('Minha barbearia'),
+        item(Icons.groups, 'Equipe e comissões',
+            'Barbeiros, horários de cada um e comissão', 0),
+        item(Icons.content_cut, 'Serviços', 'Preço e duração', 1),
+        item(Icons.schedule, 'Horários', 'Quando a barbearia abre · feriados',
+            2),
+        item(Icons.star, 'Avaliações', 'Notas dos clientes', 3),
+        const SecaoTitulo('Conta'),
+        item(Icons.workspace_premium, 'Plano e dados',
+            'Assinatura, exportar e excluir conta', 4),
+        item(Icons.storefront, 'Endereço e cancelamento',
+            'Onde fica e antecedência para cancelar', 5),
+        const SizedBox(height: AppSpacing.lg),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.logout),
+          label: const Text('Sair'),
+          onPressed: () async {
+            await cubit.sair();
+            if (context.mounted) Navigator.of(context).pop();
+          },
+        ),
+        const SizedBox(height: AppSpacing.xl),
+      ],
+    );
+  }
 }
 
-class _GestaoState extends State<_Gestao> {
-  int _secao = 0;
+/// Página de uma seção dos Ajustes, com voltar claro.
+class _SecaoGestaoPage extends StatelessWidget {
+  const _SecaoGestaoPage({required this.barbearia, required this.secao});
+
+  final Barbearia barbearia;
+  final int secao;
+
+  static const _titulos = [
+    'Equipe e comissões',
+    'Serviços',
+    'Horários',
+    'Avaliações',
+    'Plano e dados',
+    'Endereço e cancelamento',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    // Barbearia atualizada do repositório (plano/horários mudam
+    // dentro da própria seção).
+    final cubit = context.watch<AppCubit>();
+    final atual = cubit.repo
+            .barbearias()
+            .where((b) => b.id == barbearia.id)
+            .primeiroOuNulo ??
+        barbearia;
+    return Scaffold(
+      appBar: AppBar(title: Text(_titulos[secao])),
+      body: ConteudoCentral(
+        child: _ConteudoGestao(barbearia: atual, secao: secao),
+      ),
+    );
+  }
+}
+
+class _ConteudoGestao extends StatefulWidget {
+  const _ConteudoGestao({required this.barbearia, required this.secao});
+  final Barbearia barbearia;
+  final int secao;
+
+  @override
+  State<_ConteudoGestao> createState() => _ConteudoGestaoState();
+}
+
+class _ConteudoGestaoState extends State<_ConteudoGestao> {
+  int get _secao => widget.secao;
 
   /// 0 = semana, 1 = mês (comissões acumuladas da Equipe).
   int _periodoComissao = 0;
@@ -828,30 +927,15 @@ class _GestaoState extends State<_Gestao> {
     return ListView(
       padding: paddingPagina(context),
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final (indice, rotulo) in const [
-                (0, 'Equipe'),
-                (1, 'Serviços'),
-                (2, 'Horários da barbearia'),
-                (3, 'Avaliações'),
-                (4, 'Ajustes'),
-              ]) ...[
-                ChoiceChip(
-                  label: Text(rotulo),
-                  selected: _secao == indice,
-                  onSelected: (_) => setState(() => _secao = indice),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-            ],
-          ),
-        ),
         if (_secao == 4) ...[
           const SecaoTitulo('Plano Rente'),
           PlanoRenteSection(barbearia: barbearia),
+          const SecaoTitulo('Exportar dados'),
+          ExportarDadosSection(barbearia: barbearia),
+          const SecaoTitulo('Excluir conta'),
+          ExcluirBarbeariaSection(barbearia: barbearia),
+        ],
+        if (_secao == 5) ...[
           const SecaoTitulo('Localização'),
           Card(
             child: ListTile(
@@ -1181,7 +1265,7 @@ class _GestaoState extends State<_Gestao> {
               ),
             ),
         ],
-        if (_secao == 4) ...[
+        if (_secao == 5) ...[
           const SecaoTitulo('Cancelamento'),
           Card(
             child: ListTile(
@@ -1205,19 +1289,6 @@ class _GestaoState extends State<_Gestao> {
                 }
               },
             ),
-          ),
-          const SecaoTitulo('Exportar dados'),
-          ExportarDadosSection(barbearia: barbearia),
-          const SecaoTitulo('Excluir conta'),
-          ExcluirBarbeariaSection(barbearia: barbearia),
-          const SizedBox(height: AppSpacing.lg),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.logout),
-            label: const Text('Sair'),
-            onPressed: () async {
-              await cubit.sair();
-              if (context.mounted) Navigator.of(context).pop();
-            },
           ),
           const SizedBox(height: AppSpacing.xl),
         ],

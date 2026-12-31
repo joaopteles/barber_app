@@ -179,11 +179,9 @@ void main() {
     _telaAlta(tester);
     await tester.pumpWidget(_app(const GestaoPage(), dono: true));
     await tester.pump();
-    await tester.tap(find.text('Gestão'));
+    await tester.tap(find.text('Ajustes'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Ajustes'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Ajustes'));
+    await tester.tap(find.text('Endereço e cancelamento'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('LOCALIZAÇÃO'),
