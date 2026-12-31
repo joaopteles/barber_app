@@ -124,11 +124,43 @@ abstract class Repositorio {
 
   /// Cadastro de nova barbearia (dono criando conta): cria a
   /// barbearia, o dono como primeiro barbeiro e serviços padrão.
+  /// Nasce em teste grátis de [AssinaturaConfig.diasTeste] dias.
   Barbearia criarBarbearia({
     required String nomeBarbearia,
     required String nomeDono,
     String? donoUid,
   });
+
+  /// Cancela a assinatura no app (sem fidelidade/multa): marca
+  /// cancelada; acesso vale até o fim do período pago/teste e
+  /// nada renova. É o único campo da assinatura que o dono muda
+  /// — prorrogar/ativar é só processo confiável (webhook futuro).
+  Future<void> cancelarAssinatura(String barbeariaId);
+
+  /// Exclui os dados pessoais do cliente (LGPD): agendamentos
+  /// dele são anonimizados (futuros também cancelados, liberando
+  /// o horário), avaliações perdem o nome (nota fica, média não
+  /// quebra), token push e perfil somem. A conta de login em si
+  /// é apagada pelo AuthRepository depois disto.
+  Future<void> excluirDadosCliente(String clienteUid);
+
+  /// Exclui a barbearia inteira e os dados dela (equipe,
+  /// serviços, agendamentos, ocupações, avaliações, lembretes).
+  /// Perfil e conta do dono são apagados depois, pelo chamador.
+  Future<void> excluirBarbearia(String barbeariaId);
+}
+
+/// Bloqueio brando (feature 27): barbearia bloqueada não recebe
+/// agendamento novo. Lançamento manual de atendimento passado
+/// (registro/contabilidade) continua permitido.
+void validarAssinaturaParaAgendar(
+  Barbearia? barbearia, {
+  required DateTime inicio,
+  required bool manual,
+}) {
+  if (barbearia == null || barbearia.assinaturaLiberada) return;
+  if (manual && inicio.isBefore(DateTime.now())) return;
+  throw StateError('Agendamento indisponível nesta barbearia no momento.');
 }
 
 /// Lembretes de um agendamento com os nomes resolvidos pelo
@@ -589,6 +621,11 @@ class RepositorioSeed extends Repositorio {
     String? clienteUid,
     bool manual = false,
   }) {
+    validarAssinaturaParaAgendar(
+      _barbearias.where((b) => b.id == barbeariaId).primeiroOuNulo,
+      inicio: inicio,
+      manual: manual,
+    );
     final ag = Agendamento(
       id: 'ag${_seq++}',
       barbeariaId: barbeariaId,
@@ -806,6 +843,8 @@ class RepositorioSeed extends Repositorio {
       descricao: 'Barbearia recém-criada no Rente.',
       capaUrl: 'https://images.unsplash.com/photo-1585747860715-2ba37e788b70'
           '?auto=format&fit=crop&w=1400&q=80',
+      assinaturaAte:
+          DateTime.now().add(const Duration(days: AssinaturaConfig.diasTeste)),
       donoUid: donoUid,
     );
     _barbearias.add(barbearia);
@@ -837,5 +876,50 @@ class RepositorioSeed extends Repositorio {
           preco: 55),
     ]);
     return barbearia;
+  }
+
+  @override
+  Future<void> cancelarAssinatura(String barbeariaId) async {
+    final i = _barbearias.indexWhere((b) => b.id == barbeariaId);
+    if (i >= 0) {
+      _barbearias[i] = _barbearias[i].copyWith(assinaturaCancelada: true);
+    }
+  }
+
+  @override
+  Future<void> excluirDadosCliente(String clienteUid) async {
+    final agora = DateTime.now();
+    final idsDoCliente = _agendamentos
+        .where((a) => a.clienteUid == clienteUid)
+        .map((a) => a.id)
+        .toSet();
+    for (var i = 0; i < _agendamentos.length; i++) {
+      final a = _agendamentos[i];
+      if (a.clienteUid != clienteUid) continue;
+      _agendamentos[i] = a.copyWith(
+        clienteNome: 'Cliente',
+        clienteTelefone: '',
+        limparClienteUid: true,
+        status: a.inicio.isAfter(agora) && a.ocupaHorario
+            ? StatusAgendamento.cancelado
+            : a.status,
+      );
+    }
+    for (var i = 0; i < _avaliacoes.length; i++) {
+      if (idsDoCliente.contains(_avaliacoes[i].agendamentoId)) {
+        _avaliacoes[i] = _avaliacoes[i].copyWith(clienteNome: 'Cliente');
+      }
+    }
+    _tokensPush.remove(clienteUid);
+  }
+
+  @override
+  Future<void> excluirBarbearia(String barbeariaId) async {
+    _barbearias.removeWhere((b) => b.id == barbeariaId);
+    _barbeiros.removeWhere((b) => b.barbeariaId == barbeariaId);
+    _servicos.removeWhere((s) => s.barbeariaId == barbeariaId);
+    _agendamentos.removeWhere((a) => a.barbeariaId == barbeariaId);
+    _avaliacoes.removeWhere((a) => a.barbeariaId == barbeariaId);
+    _lembretes.removeWhere((l) => l.barbeariaId == barbeariaId);
   }
 }

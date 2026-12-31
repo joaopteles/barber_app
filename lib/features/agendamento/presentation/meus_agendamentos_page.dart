@@ -7,6 +7,8 @@ import '../../../core/design_system/widgets.dart';
 import '../../../core/env.dart';
 import '../../../data/models.dart';
 import '../../auth/domain/auth_repository.dart';
+import '../../exportacao/data/baixar_arquivo.dart';
+import '../../exportacao/domain/exportacao_csv.dart';
 import '../../auth/presentation/login_page.dart';
 import '../../lembretes/data/notificacoes_locais.dart';
 import '../../lembretes/domain/lembretes.dart';
@@ -246,14 +248,119 @@ class _CartaoConta extends StatelessWidget {
       );
     }
     if (!usuario!.ehCliente) return const SizedBox.shrink();
+    final repo = cubit.repo;
     return Card(
-      child: ListTile(
-        leading: AvatarRente(nome: usuario!.nome),
-        title: Text('Olá, ${usuario!.nome}'),
-        subtitle: Text(usuario!.email),
-        trailing: TextButton(
-          onPressed: () => cubit.sair(),
-          child: const Text('Sair'),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                AvatarRente(nome: usuario!.nome),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Olá, ${usuario!.nome}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Text(usuario!.email),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => cubit.sair(),
+                  child: const Text('Sair'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.download),
+              label: const Text('Exportar meus dados (CSV)'),
+              onPressed: () async {
+                final agendamentos = repo.agendamentosDoCliente(usuario!.id);
+                final avaliacoes = [
+                  for (final b in repo.barbearias())
+                    ...repo.avaliacoes(b.id).where((a) =>
+                        agendamentos.any((ag) => ag.id == a.agendamentoId)),
+                ];
+                final ok = await baixarArquivo(
+                  'rente-meus-dados.csv',
+                  csvDadosCliente(
+                    nome: usuario!.nome,
+                    email: usuario!.email,
+                    telefone: usuario!.telefone,
+                    agendamentos: agendamentos,
+                    nomeBarbeariaPorId: {
+                      for (final b in repo.barbearias()) b.id: b.nome,
+                    },
+                    nomeServicoPorId: {
+                      for (final b in repo.barbearias())
+                        for (final servico in repo.servicos(b.id))
+                          servico.id: servico.nome,
+                    },
+                    avaliacoes: avaliacoes,
+                  ),
+                );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        ok
+                            ? 'Arquivo rente-meus-dados.csv baixado.'
+                            : 'Download indisponível aqui.',
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.delete_forever, color: AppColors.erro),
+              label: const Text(
+                'Excluir minha conta',
+                style: TextStyle(color: AppColors.erro),
+              ),
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => ModalRente(
+                    titulo: 'Excluir minha conta',
+                    rotuloPrincipal: 'Excluir conta',
+                    principalPerigoso: true,
+                    onPrincipal: () => Navigator.of(context).pop(true),
+                    conteudo: const Text(
+                      'Apaga sua conta e seus dados pessoais. '
+                      'Agendamentos futuros são cancelados; o '
+                      'histórico fica anônimo, sem seu nome nem '
+                      'WhatsApp, e avaliações perdem seu nome. '
+                      'Não tem volta.',
+                    ),
+                  ),
+                );
+                if (ok != true || !context.mounted) return;
+                try {
+                  await cubit.excluirContaCliente();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Conta excluída.')),
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Não foi possível: $e')),
+                    );
+                  }
+                }
+              },
+            ),
+          ],
         ),
       ),
     );

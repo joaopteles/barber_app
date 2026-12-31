@@ -190,4 +190,15 @@ class AuthRepositoryFake extends AuthRepository {
     await prefs.remove(_chaveSessao);
     await prefs.remove(_chaveSessaoLegado);
   }
+
+  @override
+  Future<void> excluirConta() async {
+    final usuario = await sessaoAtual();
+    if (usuario == null) throw const AuthException('Você não está logado.');
+    final contas = await _contas();
+    contas.remove(usuario.email.trim().toLowerCase());
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_chaveContas, jsonEncode(contas));
+    await sair();
+  }
 }

@@ -293,6 +293,46 @@ class AppCubit extends Cubit<AppState> {
     return _aposLogin(usuario);
   }
 
+  /// Cancela a assinatura da barbearia do dono (sem fidelidade):
+  /// acesso até o fim do período, sem cobrança nova.
+  Future<void> cancelarAssinatura() async {
+    final barbeariaId = state.usuario?.barbeariaId;
+    if (barbeariaId == null) {
+      throw StateError('Só o dono cancela a assinatura.');
+    }
+    await repo.cancelarAssinatura(barbeariaId);
+    _emitir();
+  }
+
+  /// Exclui a conta do cliente e os dados pessoais dele (LGPD).
+  Future<void> excluirContaCliente() async {
+    final usuario = state.usuario;
+    if (usuario == null) throw StateError('Você não está logado.');
+    await repo.excluirDadosCliente(usuario.id);
+    await auth.excluirConta();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_chaveClienteNome);
+    await prefs.remove(_chaveClienteTelefone);
+    await prefs.remove(_chaveAgendamentosLocais);
+    await repo.sincronizarUsuario(null);
+    _emitir(limparUsuario: true, agendamentosLocaisIds: const []);
+  }
+
+  /// Exclui a barbearia, os dados dela e a conta do dono (LGPD).
+  /// Irreversível: a tela pede confirmação forte antes.
+  Future<void> excluirBarbeariaEConta() async {
+    final usuario = state.usuario;
+    final barbeariaId = usuario?.barbeariaId;
+    if (usuario == null || barbeariaId == null) {
+      throw StateError('Só o dono exclui a barbearia.');
+    }
+    await repo.excluirBarbearia(barbeariaId);
+    await repo.excluirDadosCliente(usuario.id);
+    await auth.excluirConta();
+    await repo.sincronizarUsuario(null);
+    _emitir(limparUsuario: true);
+  }
+
   Future<void> sair() async {
     await auth.sair();
     await repo.sincronizarUsuario(

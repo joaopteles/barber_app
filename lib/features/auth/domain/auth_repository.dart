@@ -151,6 +151,14 @@ abstract class AuthRepository {
   Future<Usuario> atualizarPerfil(Usuario usuario);
 
   Future<void> sair();
+
+  /// Apaga a conta de login (LGPD). Os dados do app devem ser
+  /// excluídos/anonimizados antes, pelo repositório. Pode exigir
+  /// login recente: nesse caso lança [AuthException] pedindo
+  /// para entrar de novo e repetir.
+  Future<void> excluirConta() async {
+    throw const AuthException('Exclusão de conta indisponível neste modo.');
+  }
 }
 
 /// Formato de e-mail aceito no cadastro e na recuperação de senha.

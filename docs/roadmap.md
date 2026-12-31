@@ -73,10 +73,10 @@ Criar projetos QA/prod (passo a passo em [ambientes.md](ambientes.md)), login, r
 
 **Aceite:** abrir o link sem login cai no fluxo daquela barbearia; link de barbearia inexistente mostra erro amigável.
 
-### 11. Assinatura e bloqueio
-Plano a partir de R$ 39,90/mês subindo por barbeiro, teste grátis, cobrança por loja e/ou link web, bloqueio por inadimplência sem apagar dados (ver [monetizacao.md](monetizacao.md)).
+### 11. Assinatura e bloqueio ✅ (cobrança real pendente de provedor)
+**Entregue em 31/12/2026**, junto das features 26+27 e de exportação/exclusão (MVP): assinatura **sem fidelidade** — R$ 39,90/mês com 1 barbeiro + R$ 14,90/adicional (configurável em `AssinaturaConfig`), preço final na tela, **teste grátis de 3 dias** ao criar a barbearia, tela Plano Rente em Gestão → Ajustes com estado/datas, cancelar no app em dois toques sem multa, carência de 5 dias com aviso e **bloqueio brando** depois (sem agendamento novo; agenda em modo leitura e exportação liberadas; página pública só diz indisponível). Estado derivado das datas (`statusEfetivo`); campos protegidos nas regras — dono só cancela, prorrogar/ativar é do backend futuro.
 
-**Aceite:** barbearia com assinatura inativa não recebe agendamento novo nem gerencia; regularizar destrava tudo com os dados intactos.
+**Pendente para cobrar de verdade:** provedor de pagamento com cobrança automática no cartão (Mercado Pago ou similar; nada de Pix nesta etapa) + webhook em Cloud Function (Blaze) que, ao confirmar o pagamento, prorroga `assinaturaAte` e libera o acesso. Botão assinar/pagar já preparado para o link externo; sem provedor, a tela avisa honestamente e nada é cobrado. Simular estados em QA pelo console Firebase (admin). Ver [monetizacao.md](monetizacao.md).
 
 ### 12. Resumo do dia e comissão ✅
 Tela do dono: agendamentos do dia, faturamento previsto, comissão % por barbeiro.
@@ -232,7 +232,7 @@ medo de perder a agenda/dados**. Os itens abaixo entram como
 compromissos de produto, em ordem de prioridade. Esforço estimado:
 P = dias, M = 1–2 semanas, L = mais que isso (inclui backend/pagamento).
 
-### 26. Assinatura sem armadilha (junto da feature 11) — esforço M
+### 26. Assinatura sem armadilha (junto da feature 11) ✅
 A reclamação nº 1 dos quatro concorrentes é cobrança: renovação sem
 aviso, reajuste silencioso, multa de fidelidade, cobrança após
 cancelar, remover o cartão sem cancelar a assinatura e cancelamento
@@ -252,11 +252,12 @@ assinatura (feature 11):
 - Estorno simples nos primeiros 7 dias e recibo de cada cobrança no
   app/e-mail.
 
-**Aceite:** dono assina, cancela sozinho no app e recebe confirmação
-com a data final; nenhuma cobrança depois do cancelamento; reajuste
-só vale após aviso.
+**Entregue em 31/12/2026** (com a feature 11): preço final com valor
+por barbeiro na tela, cancelar no app sem multa/fidelidade com acesso
+até o fim do período e confirmação com a data. Aviso de renovação/
+reajuste, estorno e recibo dependem do provedor de pagamento futuro.
 
-### 27. Bloqueio brando por inadimplência (junto da feature 11) — esforço P/M
+### 27. Bloqueio brando por inadimplência (junto da feature 11) ✅
 Booksy/Top Salão têm reclamação de conta bloqueada integralmente com
 1 dia de atraso — inclusive sem ver a própria agenda do dia. No Rente,
 atraso nunca apaga nem sequestra a agenda:
@@ -267,13 +268,15 @@ atraso nunca apaga nem sequestra a agenda:
   leitura), exportando os dados e o cliente já marcado consegue ver/
   cancelar o próprio horário; só agendamento novo e gestão ficam
   restritos.
-- Pagou (Pix/cartão), destrava na hora, sem esperar compensação de
-  boleto para liberar a agenda.
+- Pagou (cartão automático confirmado pelo webhook), destrava na
+  hora, sem esperar compensação de boleto para liberar a agenda.
 
-**Aceite:** com assinatura vencida há 1 dia, dono abre a agenda do
-dia normalmente; bloqueio total de leitura nunca acontece.
+**Entregue em 31/12/2026** (com a feature 11): carência de 5 dias com
+aviso, depois só agendamento novo pausa — agenda em modo leitura,
+exportação liberada e cliente já marcado vê/cancela o próprio horário.
+Bloqueio total de leitura nunca acontece.
 
-### 28. Exportar e importar os dados da barbearia — esforço M
+### 28. Exportar e importar os dados da barbearia — exportar ✅, importar pendente
 Medo de perder base de clientes/histórico ao trocar de sistema é o
 que prende barbearia em app ruim, e exportação costuma ser parcial
 (só nome/telefone, sem histórico/comissão). Diferencial de confiança:
@@ -284,8 +287,14 @@ que prende barbearia em app ruim, e exportação costuma ser parcial
 - Importar clientes por CSV na implantação (migração de outro app ou
   da planilha), com prévia e deduplicação por WhatsApp.
 
-**Aceite:** dono baixa os dados completos sem pedir ao suporte e
-importa uma lista de clientes sem duplicar quem já existe.
+**Exportação entregue em 31/12/2026** (obrigatória no MVP, decisão do
+João): dono baixa CSV de clientes, agendamentos/histórico, comissões
+do mês e avaliações em Gestão → Ajustes, mesmo inadimplente; cliente
+baixa os próprios dados em Meus agendamentos. **Exclusão de conta**
+também entregue: cliente exclui conta/dados (histórico anonimizado,
+avaliações perdem o nome sem quebrar médias) e dono exclui barbearia
++ conta com confirmação forte (digitar EXCLUIR). Importar clientes
+por CSV continua pendente.
 
 ### 29. Agenda do dia sempre acessível (queda/offline) — esforço M
 Top Salão concentra reclamação de app fora do ar em dia cheio, sem

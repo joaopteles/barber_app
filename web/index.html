@@ -47,6 +47,18 @@
     // navegador, sem chave de API. Devolve JSON
     // {latitude, longitude} ou null (permissão negada, sem
     // suporte ou timeout) — a lista segue sem distância.
+    // Download de CSV gerado no app (exportação de dados).
+    window.renteBaixarArquivo = function (nome, conteudo) {
+      var blob = new Blob([conteudo], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = nome;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    };
     window.renteLocalizacaoAtual = function () {
       return new Promise(function (resolve) {
         if (!navigator.geolocation) { resolve(null); return; }

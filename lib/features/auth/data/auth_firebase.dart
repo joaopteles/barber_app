@@ -205,4 +205,20 @@ class AuthRepositoryFirebase extends AuthRepository {
 
   @override
   Future<void> sair() => _auth.signOut();
+
+  @override
+  Future<void> excluirConta() async {
+    final user = _auth.currentUser;
+    if (user == null) throw const AuthException('Você não está logado.');
+    try {
+      await user.delete();
+    } on fb.FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        throw const AuthException(
+          'Por segurança, saia, entre de novo e repita a exclusão.',
+        );
+      }
+      throw _traduzir(e);
+    }
+  }
 }

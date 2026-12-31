@@ -19,7 +19,35 @@ String digitosTelefone(String telefone) =>
 /// (check-in) → concluído; ou falta (no-show) e cancelado.
 enum StatusAgendamento { confirmado, compareceu, concluido, falta, cancelado }
 
-enum StatusAssinatura { teste, ativa, inadimplente }
+/// Estado gravado da assinatura. O estado que vale na tela é o
+/// efetivo, derivado das datas (ver [Barbearia.statusEfetivo]):
+/// teste/ativa vencem, entram em carência e depois bloqueiam
+/// (bloqueio brando, feature 27). `inadimplente` é legado.
+enum StatusAssinatura {
+  teste,
+  ativa,
+  carencia,
+  bloqueada,
+  cancelada,
+  inadimplente
+}
+
+/// Configuração da assinatura num lugar só (features 11/26/27):
+/// sem fidelidade, preço final exibido é o preço cobrado.
+abstract final class AssinaturaConfig {
+  /// Mensalidade com 1 barbeiro (inclui o dono), preço final.
+  static const double precoBase = 39.90;
+
+  /// Cada barbeiro adicional soma isto por mês.
+  static const double precoBarbeiroAdicional = 14.90;
+
+  /// Teste grátis ao criar a barbearia, sem pedir cartão.
+  static const int diasTeste = 3;
+
+  /// Dias de carência após vencer, com aviso, antes do bloqueio
+  /// brando (sem agendamento novo; agenda em modo leitura).
+  static const int diasCarencia = 5;
+}
 
 /// Exceção de funcionamento num dia específico (feature 22):
 /// fechado (feriado/folga/reforma), horário especial naquele
@@ -94,6 +122,8 @@ class Barbearia {
     this.capaUrl,
     this.antecedenciaCancelamentoHoras = 2,
     this.statusAssinatura = StatusAssinatura.teste,
+    this.assinaturaAte,
+    this.assinaturaCancelada = false,
     this.donoUid,
     this.latitude,
     this.longitude,
@@ -124,6 +154,19 @@ class Barbearia {
   /// Antecedência mínima (horas) para o cliente cancelar/remarcar.
   final int antecedenciaCancelamentoHoras;
   final StatusAssinatura statusAssinatura;
+
+  /// Até quando o teste/período pago vale. Campo protegido nas
+  /// regras do Firestore: só processo confiável (webhook do
+  /// provedor via backend futuro) prorroga — o dono não se dá
+  /// plano ativo editando o documento. Nulo em barbearia legada/
+  /// demo criada antes da feature 11: tratada como liberada até
+  /// o backend assumir (ver docs/monetizacao.md).
+  final DateTime? assinaturaAte;
+
+  /// Dono cancelou no app (sem fidelidade/multa): não renova e o
+  /// acesso vale até [assinaturaAte]. É o único campo da
+  /// assinatura que o dono pode mudar (só para true).
+  final bool assinaturaCancelada;
 
   /// UID do dono que criou a barbearia (regras do Firestore usam
   /// para impedir vincular o perfil à barbearia de outra pessoa).
@@ -161,8 +204,47 @@ class Barbearia {
     return funcionamento[dia.weekday] ?? const [];
   }
 
-  bool get assinaturaLiberada =>
-      statusAssinatura != StatusAssinatura.inadimplente;
+  /// Estado efetivo agora, derivado das datas: vencida entra em
+  /// carência por [AssinaturaConfig.diasCarencia] dias e depois
+  /// bloqueia (brando). Cancelada vale até o fim do período e
+  /// depois bloqueia sem carência de renovação.
+  StatusAssinatura statusEfetivo({DateTime? agora}) {
+    if (statusAssinatura == StatusAssinatura.inadimplente ||
+        statusAssinatura == StatusAssinatura.bloqueada) {
+      return StatusAssinatura.bloqueada;
+    }
+    final ate = assinaturaAte;
+    if (ate == null) {
+      return assinaturaCancelada
+          ? StatusAssinatura.cancelada
+          : statusAssinatura;
+    }
+    final a = agora ?? DateTime.now();
+    if (!a.isAfter(ate)) {
+      return assinaturaCancelada
+          ? StatusAssinatura.cancelada
+          : (statusAssinatura == StatusAssinatura.ativa
+              ? StatusAssinatura.ativa
+              : StatusAssinatura.teste);
+    }
+    if (assinaturaCancelada) return StatusAssinatura.bloqueada;
+    final fimCarencia =
+        ate.add(const Duration(days: AssinaturaConfig.diasCarencia));
+    return a.isAfter(fimCarencia)
+        ? StatusAssinatura.bloqueada
+        : StatusAssinatura.carencia;
+  }
+
+  /// Recebe agendamento novo e gestão completa. Na carência
+  /// continua liberada (com aviso); bloqueada, só leitura/exportar.
+  bool assinaturaLiberadaEm({DateTime? agora}) =>
+      statusEfetivo(agora: agora) != StatusAssinatura.bloqueada;
+
+  bool get assinaturaLiberada => assinaturaLiberadaEm();
+
+  bool get emCarencia => statusEfetivo() == StatusAssinatura.carencia;
+
+  bool get bloqueada => statusEfetivo() == StatusAssinatura.bloqueada;
 
   /// URL real e compartilhável da página da barbearia no ambiente
   /// atual (produção, QA ou local). Fora da web, cai para produção.
@@ -178,6 +260,8 @@ class Barbearia {
     bool limparCoordenadas = false,
     int? antecedenciaCancelamentoHoras,
     StatusAssinatura? statusAssinatura,
+    DateTime? assinaturaAte,
+    bool? assinaturaCancelada,
     Map<int, List<(int, int)>>? funcionamento,
     Map<String, ExcecaoHorario>? excecoesHorario,
   }) {
@@ -196,6 +280,8 @@ class Barbearia {
       antecedenciaCancelamentoHoras:
           antecedenciaCancelamentoHoras ?? this.antecedenciaCancelamentoHoras,
       statusAssinatura: statusAssinatura ?? this.statusAssinatura,
+      assinaturaAte: assinaturaAte ?? this.assinaturaAte,
+      assinaturaCancelada: assinaturaCancelada ?? this.assinaturaCancelada,
       donoUid: donoUid,
       latitude: limparCoordenadas ? null : (latitude ?? this.latitude),
       longitude: limparCoordenadas ? null : (longitude ?? this.longitude),
@@ -351,6 +437,9 @@ class Agendamento {
   Agendamento copyWith({
     StatusAgendamento? status,
     String? clienteUid,
+    bool limparClienteUid = false,
+    String? clienteNome,
+    String? clienteTelefone,
     List<ServicoExtra>? extras,
   }) {
     return Agendamento(
@@ -358,9 +447,9 @@ class Agendamento {
       barbeariaId: barbeariaId,
       barbeiroId: barbeiroId,
       servicoId: servicoId,
-      clienteNome: clienteNome,
-      clienteTelefone: clienteTelefone,
-      clienteUid: clienteUid ?? this.clienteUid,
+      clienteNome: clienteNome ?? this.clienteNome,
+      clienteTelefone: clienteTelefone ?? this.clienteTelefone,
+      clienteUid: limparClienteUid ? null : (clienteUid ?? this.clienteUid),
       inicio: inicio,
       fim: fim,
       status: status ?? this.status,
@@ -370,12 +459,12 @@ class Agendamento {
   }
 }
 
-/// Preço da assinatura: base inclui o dono; cada barbeiro adicional soma.
+/// Preço mensal final da assinatura: base inclui 1 barbeiro;
+/// cada adicional soma [AssinaturaConfig.precoBarbeiroAdicional].
 double precoAssinatura({required int totalBarbeiros}) {
-  const base = 39.90;
-  const adicional = 14.90;
   final extras = totalBarbeiros > 1 ? totalBarbeiros - 1 : 0;
-  return base + extras * adicional;
+  return AssinaturaConfig.precoBase +
+      extras * AssinaturaConfig.precoBarbeiroAdicional;
 }
 
 /// Aberto agora? Barbearia dentro do funcionamento do dia
@@ -427,6 +516,18 @@ class Avaliacao {
   final int notaBarbeiro;
   final String comentario;
   final DateTime criadoEm;
+
+  Avaliacao copyWith({String? clienteNome}) => Avaliacao(
+        id: id,
+        barbeariaId: barbeariaId,
+        barbeiroId: barbeiroId,
+        agendamentoId: agendamentoId,
+        clienteNome: clienteNome ?? this.clienteNome,
+        notaBarbearia: notaBarbearia,
+        notaBarbeiro: notaBarbeiro,
+        comentario: comentario,
+        criadoEm: criadoEm,
+      );
 }
 
 /// Média e quantidade de um conjunto de notas. Sem notas,

@@ -24,6 +24,11 @@ Map<String, dynamic> barbeariaParaMap(Barbearia b) => {
       'capaUrl': b.capaUrl,
       'antecedenciaCancelamentoHoras': b.antecedenciaCancelamentoHoras,
       'statusAssinatura': b.statusAssinatura.name,
+      // Assinatura (features 11/26/27): campos protegidos nas
+      // regras — dono só cancela; prorrogar é do backend futuro.
+      'assinaturaAte':
+          b.assinaturaAte == null ? null : Timestamp.fromDate(b.assinaturaAte!),
+      'assinaturaCancelada': b.assinaturaCancelada,
       'donoUid': b.donoUid,
       'latitude': b.latitude,
       'longitude': b.longitude,
@@ -111,6 +116,8 @@ Barbearia barbeariaDeMap(String id, Map<String, dynamic> m) => Barbearia(
         (s) => s.name == m['statusAssinatura'],
         orElse: () => StatusAssinatura.teste,
       ),
+      assinaturaAte: (m['assinaturaAte'] as Timestamp?)?.toDate(),
+      assinaturaCancelada: m['assinaturaCancelada'] as bool? ?? false,
       donoUid: m['donoUid'] as String?,
       latitude: (m['latitude'] as num?)?.toDouble() ?? _coordenadasDemo[id]?.$1,
       longitude:
@@ -803,6 +810,11 @@ class RepositorioFirestore extends Repositorio {
     String? clienteUid,
     bool manual = false,
   }) {
+    validarAssinaturaParaAgendar(
+      _barbearias.where((b) => b.id == barbeariaId).primeiroOuNulo,
+      inicio: inicio,
+      manual: manual,
+    );
     final ag = Agendamento(
       id: _novoIdAgendamento(),
       barbeariaId: barbeariaId,
@@ -1137,6 +1149,8 @@ class RepositorioFirestore extends Repositorio {
       endereco: criada.endereco,
       descricao: criada.descricao,
       capaUrl: criada.capaUrl,
+      statusAssinatura: criada.statusAssinatura,
+      assinaturaAte: criada.assinaturaAte,
       donoUid: donoUid,
       latitude: criada.latitude,
       longitude: criada.longitude,
@@ -1180,5 +1194,117 @@ class RepositorioFirestore extends Repositorio {
       ultimoErro = '$e';
     });
     return barbearia;
+  }
+
+  @override
+  Future<void> cancelarAssinatura(String barbeariaId) async {
+    // Só o campo de cancelamento: as regras barram o dono de
+    // mexer em status/prazo (fraude de plano ativo).
+    await _db
+        .collection('barbearias')
+        .doc(barbeariaId)
+        .update({'assinaturaCancelada': true});
+    final i = _barbearias.indexWhere((b) => b.id == barbeariaId);
+    if (i >= 0) {
+      _barbearias[i] = _barbearias[i].copyWith(assinaturaCancelada: true);
+    }
+    aoMudar?.call();
+  }
+
+  @override
+  Future<void> excluirDadosCliente(String clienteUid) async {
+    final agora = DateTime.now();
+    final snap = await _db
+        .collection('agendamentos')
+        .where('clienteUid', isEqualTo: clienteUid)
+        .get();
+    final lote = _db.batch();
+    for (final doc in snap.docs) {
+      final a = agendamentoDeMap(doc.id, doc.data());
+      final cancelar = a.inicio.isAfter(agora) && a.ocupaHorario;
+      final anonimo = a.copyWith(
+        clienteNome: 'Cliente',
+        clienteTelefone: '',
+        limparClienteUid: true,
+        status: cancelar ? StatusAgendamento.cancelado : a.status,
+      );
+      lote.set(doc.reference, agendamentoParaMap(anonimo));
+      if (cancelar) {
+        lote.set(
+          _db.collection('ocupacoes').doc(a.id),
+          ocupacaoParaMap(anonimo),
+        );
+      }
+      _agendamentos[a.id] = anonimo;
+      final i = _avaliacoes.indexWhere((av) => av.agendamentoId == a.id);
+      if (i >= 0) {
+        _avaliacoes[i] = _avaliacoes[i].copyWith(clienteNome: 'Cliente');
+      }
+    }
+    final lembretes = await _db
+        .collection('lembretesPendentes')
+        .where('destinatarioUid', isEqualTo: clienteUid)
+        .get();
+    for (final doc in lembretes.docs) {
+      lote.delete(doc.reference);
+      _lembretes.remove(doc.id);
+    }
+    // Avaliação perde o nome; nota/comentário ficam para a média
+    // da barbearia não quebrar (regras só permitem trocar o nome
+    // por 'Cliente'). Só entra no lote quem existe.
+    for (final doc in snap.docs) {
+      final ref = _db.collection('avaliacoes').doc(doc.id);
+      if ((await ref.get()).exists) {
+        lote.update(ref, {'clienteNome': 'Cliente'});
+      }
+    }
+    lote.delete(_db.collection('tokensPush').doc(clienteUid));
+    lote.delete(_db.collection('users').doc(clienteUid));
+    _tokensPush.remove(clienteUid);
+    await lote.commit();
+    aoMudar?.call();
+  }
+
+  @override
+  Future<void> excluirBarbearia(String barbeariaId) async {
+    // Filhos primeiro, barbearia por último: as regras de dono
+    // dependem do vínculo no perfil, não do documento dela.
+    Future<void> apagarColecao(String colecao) async {
+      final snap = await _db
+          .collection(colecao)
+          .where('barbeariaId', isEqualTo: barbeariaId)
+          .get();
+      var lote = _db.batch();
+      var n = 0;
+      for (final doc in snap.docs) {
+        lote.delete(doc.reference);
+        if (++n == 400) {
+          await lote.commit();
+          lote = _db.batch();
+          n = 0;
+        }
+      }
+      if (n > 0) await lote.commit();
+    }
+
+    for (final colecao in [
+      'agendamentos',
+      'ocupacoes',
+      'avaliacoes',
+      'lembretesPendentes',
+      'barbeiros',
+      'servicos',
+    ]) {
+      await apagarColecao(colecao);
+    }
+    await _db.collection('barbearias').doc(barbeariaId).delete();
+    _barbearias.removeWhere((b) => b.id == barbeariaId);
+    _barbeiros.removeWhere((b) => b.barbeariaId == barbeariaId);
+    _servicos.removeWhere((s) => s.barbeariaId == barbeariaId);
+    _agendamentos.removeWhere((_, a) => a.barbeariaId == barbeariaId);
+    _ocupacoes.removeWhere((_, a) => a.barbeariaId == barbeariaId);
+    _avaliacoes.removeWhere((a) => a.barbeariaId == barbeariaId);
+    _lembretes.removeWhere((_, l) => l.barbeariaId == barbeariaId);
+    aoMudar?.call();
   }
 }

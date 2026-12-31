@@ -26,7 +26,22 @@ rules_version = '2';
 //   vínculo só pode apontar para barbearia criada por ele
 //   (barbearias/{id}.donoUid == uid) ou já vinculada antes.
 // - Avaliações: leitura pública; uma por agendamento (id do
-//   documento = agendamentoId); ninguém edita nem apaga.
+//   documento = agendamentoId); ninguém edita nota/comentário.
+//   Exceções LGPD: cliente excluindo a conta anonimiza o nome
+//   ('Cliente', nota fica) e dono excluindo a barbearia apaga.
+// - Assinatura (features 11/26/27): sem fidelidade. Campos
+//   statusAssinatura/assinaturaAte protegidos — dono não se dá
+//   plano ativo nem prorroga prazo; só processo confiável
+//   (webhook do provedor via Cloud Function/Admin SDK, futuro)
+//   muda. Dono só cancela (assinaturaCancelada false -> true).
+//   Barbearia nova nasce em teste de 3 dias. Bloqueada (prazo +
+//   5 dias de carência vencidos, ou cancelada vencida), não
+//   recebe agendamento novo — dono segue lendo/exportando.
+//   Simular estados em QA: editar esses campos no console
+//   Firebase (acesso admin), nunca pelo app.
+// - Exclusão de conta (LGPD): cliente apaga perfil/token/
+//   lembretes e anonimiza agendamentos; dono apaga a barbearia
+//   inteira. Conta de login some pelo Firebase Auth no app.
 // - Funcionamento e exceções de horário (feature 22) moram no
 //   documento da barbearia: leitura pública (cliente vê dia
 //   fechado/horário especial), escrita só do dono.
@@ -110,7 +125,7 @@ service cloud.firestore {
            resource.data.get('barbeariaId', null) ||
          request.resource.data.get('barbeariaId', null) == null ||
          criadorDe(request.resource.data.barbeariaId));
-      allow delete: if false;
+      allow delete: if logado() && uid() == userId;
     }
 
     // Página pública da barbearia: leitura livre (link divulgado
@@ -146,12 +161,41 @@ service cloud.firestore {
             d.longitude >= -180 && d.longitude <= 180));
       }
 
+      // Assinatura protegida: nasce em teste (prazo até 4 dias,
+      // margem sobre os 3 do app) e o dono nunca muda status/
+      // prazo — só cancela. Ativar/prorrogar é do backend futuro
+      // (webhook + Admin SDK, fora destas regras).
+      function assinaturaNovaValida() {
+        let d = request.resource.data;
+        return d.get('statusAssinatura', 'teste') == 'teste' &&
+          d.get('assinaturaCancelada', false) == false &&
+          (d.get('assinaturaAte', null) == null ||
+           (d.assinaturaAte is timestamp &&
+            d.assinaturaAte > request.time &&
+            d.assinaturaAte <= request.time + duration.value(4, 'd')));
+      }
+
+      function assinaturaProtegida() {
+        let novo = request.resource.data;
+        let atual = resource.data;
+        return novo.get('statusAssinatura', 'teste') ==
+            atual.get('statusAssinatura', 'teste') &&
+          novo.get('assinaturaAte', null) ==
+            atual.get('assinaturaAte', null) &&
+          // Cancelar pode; descancelar/prorrogar, não.
+          (novo.get('assinaturaCancelada', false) ==
+             atual.get('assinaturaCancelada', false) ||
+           (atual.get('assinaturaCancelada', false) == false &&
+            novo.get('assinaturaCancelada', false) == true));
+      }
+
       allow read: if true;
       allow create: if logado() &&
         request.resource.data.get('donoUid', null) == uid() &&
-        localizacaoValida() && horariosValidos();
+        localizacaoValida() && horariosValidos() &&
+        assinaturaNovaValida();
       allow update: if donoDe(barbeariaId) && localizacaoValida() &&
-        horariosValidos();
+        horariosValidos() && assinaturaProtegida();
       allow delete: if donoDe(barbeariaId);
     }
 
@@ -182,6 +226,23 @@ service cloud.firestore {
     // individual também libera agendamento sem conta pelo id
     // (guardado no aparelho de quem agendou).
     match /agendamentos/{agendamentoId} {
+      // Bloqueio brando: prazo + carência vencidos (ou legado
+      // inadimplente) não recebe agendamento novo. Manual de
+      // atendimento passado (registro) continua permitido.
+      function assinaturaAceita() {
+        let b = get(/databases/$(database)/documents/barbearias/$(
+          request.resource.data.barbeariaId)).data;
+        let ate = b.get('assinaturaAte', null);
+        return (request.resource.data.manual == true &&
+            request.resource.data.inicio < request.time) ||
+          (b.get('statusAssinatura', 'teste') != 'inadimplente' &&
+           b.get('statusAssinatura', 'teste') != 'bloqueada' &&
+           (ate == null ||
+            (b.get('assinaturaCancelada', false) == true
+              ? request.time <= ate
+              : request.time <= ate + duration.value(5, 'd'))));
+      }
+
       allow get: if donoDe(resource.data.barbeariaId) ||
         resource.data.get('clienteUid', null) == null ||
         (logado() && resource.data.get('clienteUid', null) == uid());
@@ -197,7 +258,8 @@ service cloud.firestore {
 
       // Sem conta (clienteUid nulo) ou logado agendando para si.
       // Manual é só do dono da barbearia, sem clienteUid.
-      allow create: if request.resource.data.status == 'confirmado' &&
+      allow create: if assinaturaAceita() &&
+        request.resource.data.status == 'confirmado' &&
         request.resource.data.get('extras', []).size() == 0 &&
         request.resource.data.clienteNome is string &&
         request.resource.data.clienteNome.size() > 1 &&
@@ -245,7 +307,22 @@ service cloud.firestore {
          resource.data.get('clienteUid', null) == null &&
          request.resource.data.diff(resource.data)
            .affectedKeys().hasOnly(['clienteUid']) &&
-         request.resource.data.get('clienteUid', null) == uid());
+         request.resource.data.get('clienteUid', null) == uid()) ||
+        // Exclusão de conta (LGPD): cliente anonimiza o próprio
+        // agendamento e cancela se ainda futuro. Nada além de
+        // nome/telefone/uid/status pode mudar, e só para os
+        // valores anônimos.
+        (logado() &&
+         resource.data.get('clienteUid', null) == uid() &&
+         request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['clienteNome', 'clienteTelefone',
+             'clienteTelefoneDigitos', 'clienteUid', 'status']) &&
+         request.resource.data.clienteNome == 'Cliente' &&
+         request.resource.data.clienteTelefone == '' &&
+         request.resource.data.get('clienteTelefoneDigitos', '') == '' &&
+         request.resource.data.get('clienteUid', null) == null &&
+         request.resource.data.status in
+           ['confirmado', 'compareceu', 'concluido', 'falta', 'cancelado']);
       allow delete: if donoDe(resource.data.barbeariaId);
     }
 
@@ -309,7 +386,11 @@ service cloud.firestore {
          (logado() &&
           get(/databases/$(database)/documents/agendamentos/$(avaliacaoId))
             .data.get('clienteUid', null) == uid()));
-      allow update, delete: if false;
+      // LGPD: só anonimizar o nome, ou dono apagando a barbearia.
+      allow update: if request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['clienteNome']) &&
+          request.resource.data.clienteNome == 'Cliente';
+      allow delete: if donoDe(resource.data.barbeariaId);
     }
 
     // Token FCM do aparelho (feature 13): um documento por
@@ -391,7 +472,9 @@ service cloud.firestore {
          (logado() &&
           agendamentoDoLembrete().get('clienteUid', null) == uid()) ||
          agendamentoDoLembrete().get('clienteUid', null) == null);
-      allow delete: if donoDe(resource.data.barbeariaId);
+      allow delete: if donoDe(resource.data.barbeariaId) ||
+        (logado() &&
+         resource.data.get('destinatarioUid', null) == uid());
     }
   }
 }

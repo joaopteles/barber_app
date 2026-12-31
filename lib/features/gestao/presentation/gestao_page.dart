@@ -13,6 +13,7 @@ import '../../../core/env.dart';
 import '../../../data/models.dart';
 import '../../../data/repositorio.dart';
 import '../../agendamento/domain/agenda.dart';
+import '../../assinatura/presentation/plano_section.dart';
 import '../../agendamento/presentation/meus_agendamentos_page.dart';
 import '../../auth/domain/auth_repository.dart';
 import '../../barbearias/data/localizacao.dart';
@@ -412,21 +413,41 @@ class _PainelDia extends StatelessWidget {
             ),
           ],
         ),
+        if (barbearia.bloqueada || barbearia.emCarencia) ...[
+          const SizedBox(height: AppSpacing.md),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.lock, color: AppColors.erro),
+              title: Text(
+                barbearia.bloqueada
+                    ? 'Assinatura pausada: agenda em modo leitura'
+                    : 'Assinatura vencida, em carência',
+              ),
+              subtitle: const Text(
+                'Veja o Plano Rente em Gestão → Ajustes. '
+                'Exportar dados continua liberado.',
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         FilledButton.icon(
           icon: const Icon(Icons.event_available),
           label: const Text('Novo agendamento'),
-          onPressed: () async {
-            final criado = await showDialog<bool>(
-              context: context,
-              builder: (_) => _ModalAgendamentoManual(barbearia: barbearia),
-            );
-            if (criado == true && context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Agendamento criado.')),
-              );
-            }
-          },
+          onPressed: barbearia.bloqueada
+              ? null
+              : () async {
+                  final criado = await showDialog<bool>(
+                    context: context,
+                    builder: (_) =>
+                        _ModalAgendamentoManual(barbearia: barbearia),
+                  );
+                  if (criado == true && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Agendamento criado.')),
+                    );
+                  }
+                },
         ),
         if (proximo != null) ...[
           const SecaoTitulo('Próximo cliente'),
@@ -829,20 +850,8 @@ class _GestaoState extends State<_Gestao> {
           ),
         ),
         if (_secao == 4) ...[
-          Card(
-            child: ListTile(
-              leading:
-                  const Icon(Icons.workspace_premium, color: AppColors.ambar),
-              title: Text(
-                'Plano Rente: '
-                '${formatarPreco(precoAssinatura(totalBarbeiros: equipe.length))}/mês',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(
-                '${barbearia.statusAssinatura.name} · ${equipe.length} barbeiro(s)',
-              ),
-            ),
-          ),
+          const SecaoTitulo('Plano Rente'),
+          PlanoRenteSection(barbearia: barbearia),
           const SecaoTitulo('Localização'),
           Card(
             child: ListTile(
@@ -1197,6 +1206,10 @@ class _GestaoState extends State<_Gestao> {
               },
             ),
           ),
+          const SecaoTitulo('Exportar dados'),
+          ExportarDadosSection(barbearia: barbearia),
+          const SecaoTitulo('Excluir conta'),
+          ExcluirBarbeariaSection(barbearia: barbearia),
           const SizedBox(height: AppSpacing.lg),
           OutlinedButton.icon(
             icon: const Icon(Icons.logout),
