@@ -80,18 +80,20 @@ class AppCubit extends Cubit<AppState> {
       usuario,
       agendamentosLocaisIds: ids,
     );
-    if (usuario != null && telefone != null) {
+    var usuarioAtual = usuario;
+    if (usuarioAtual != null && telefone != null) {
       await repo.vincularAgendamentosLocais(
-        clienteUid: usuario.id,
+        clienteUid: usuarioAtual.id,
         telefone: telefone,
         agendamentosLocaisIds: ids,
       );
+      usuarioAtual = await _vincularPorTelefone(usuarioAtual, telefone);
     }
     if (isClosed) return;
     emit(AppState(
       barbearias: repo.barbearias(),
       versao: state.versao + 1,
-      usuario: usuario,
+      usuario: usuarioAtual,
       clienteNome: prefs.getString(_chaveClienteNome) ??
           prefs.getString(_chaveClienteNomeLegado),
       clienteTelefone: telefone,
@@ -140,19 +142,74 @@ class AppCubit extends Cubit<AppState> {
       usuario,
       agendamentosLocaisIds: state.agendamentosLocaisIds,
     );
-    final telefone = state.clienteTelefone;
+    var atual = usuario;
+    final telefone = state.clienteTelefone ?? usuario.telefone;
     if (telefone != null && telefone.isNotEmpty) {
       await repo.vincularAgendamentosLocais(
-        clienteUid: usuario.id,
+        clienteUid: atual.id,
         telefone: telefone,
         agendamentosLocaisIds: state.agendamentosLocaisIds,
       );
+      atual = await _vincularPorTelefone(atual, telefone);
     }
     _emitir(
-      usuario: usuario,
-      clienteNome: state.clienteNome ?? usuario.nome,
+      usuario: atual,
+      clienteNome: state.clienteNome ?? atual.nome,
+      clienteTelefone: telefone,
     );
-    return usuario;
+    return atual;
+  }
+
+  /// Salva o WhatsApp no perfil (as regras comparam os dígitos) e
+  /// vincula à conta os agendamentos sem conta com esse número:
+  /// manual do dono ou feito sem conta em outro aparelho, que sem
+  /// isso não aparecem em "Meus agendamentos" nem dá para avaliar
+  /// (feature 35).
+  Future<Usuario> _vincularPorTelefone(Usuario usuario, String telefone) async {
+    var atual = usuario;
+    if (digitosTelefone(atual.telefone ?? '') != digitosTelefone(telefone)) {
+      atual = await auth.atualizarPerfil(atual.copyWith(telefone: telefone));
+    }
+    await repo.vincularPorTelefone(
+      clienteUid: atual.id,
+      telefone: telefone,
+    );
+    return atual;
+  }
+
+  /// "Buscar pelo WhatsApp" em Meus agendamentos: cliente logado
+  /// informa o número usado ao agendar (sem conta ou no balcão) e
+  /// o histórico dele é vinculado à conta. Retorna quantos
+  /// agendamentos foram encontrados/vinculados.
+  Future<int> buscarPorWhatsApp(String telefone) async {
+    final usuario = state.usuario;
+    if (usuario == null) {
+      throw StateError('Entre na sua conta para buscar pelo WhatsApp.');
+    }
+    if (digitosTelefone(telefone).length < 10) {
+      throw StateError('Informe o WhatsApp com DDD.');
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_chaveClienteTelefone, telefone);
+    var atual = usuario;
+    if (digitosTelefone(atual.telefone ?? '') != digitosTelefone(telefone)) {
+      atual = await auth.atualizarPerfil(atual.copyWith(telefone: telefone));
+    }
+    final locais = await repo.vincularAgendamentosLocais(
+      clienteUid: atual.id,
+      telefone: telefone,
+      agendamentosLocaisIds: state.agendamentosLocaisIds,
+    );
+    final porTelefone = await repo.vincularPorTelefone(
+      clienteUid: atual.id,
+      telefone: telefone,
+    );
+    await repo.sincronizarUsuario(
+      atual,
+      agendamentosLocaisIds: state.agendamentosLocaisIds,
+    );
+    _emitir(usuario: atual, clienteTelefone: telefone);
+    return locais + porTelefone;
   }
 
   Future<Usuario> entrar(String email, String senha) async {

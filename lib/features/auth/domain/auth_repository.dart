@@ -11,12 +11,19 @@ class Usuario {
     required this.email,
     this.papel = Papel.dono,
     this.barbeariaId,
+    this.telefone,
   });
 
   final String id;
   final String nome;
   final String email;
   final Papel papel;
+
+  /// WhatsApp informado pelo cliente: liga à conta os
+  /// agendamentos feitos sem conta ou lançados manualmente pelo
+  /// dono com esse número, para o histórico (e a avaliação)
+  /// aparecer em qualquer aparelho (feature 35).
+  final String? telefone;
 
   /// Barbearia que o usuário gerencia (dono/barbeiro).
   /// Cliente não tem barbearia vinculada.
@@ -32,6 +39,7 @@ class Usuario {
     Papel? papel,
     String? barbeariaId,
     bool limparBarbearia = false,
+    String? telefone,
   }) {
     return Usuario(
       id: id,
@@ -39,6 +47,7 @@ class Usuario {
       email: email,
       papel: papel ?? this.papel,
       barbeariaId: limparBarbearia ? null : (barbeariaId ?? this.barbeariaId),
+      telefone: telefone ?? this.telefone,
     );
   }
 
@@ -48,6 +57,10 @@ class Usuario {
         'email': email,
         'papel': papel.name,
         'barbeariaId': barbeariaId,
+        'telefone': telefone,
+        // Só dígitos: é o que as regras do Firestore comparam com
+        // o WhatsApp do agendamento sem conta/manual (feature 35).
+        'telefoneDigitos': telefone == null ? null : digitosTelefone(telefone!),
       };
 
   factory Usuario.fromJson(Map<String, dynamic> json) => Usuario(
@@ -59,6 +72,7 @@ class Usuario {
           orElse: () => Papel.dono,
         ),
         barbeariaId: json['barbeariaId'] as String?,
+        telefone: json['telefone'] as String?,
       );
 }
 

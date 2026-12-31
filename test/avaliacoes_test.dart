@@ -157,10 +157,10 @@ void main() {
     final repo = RepositorioSeed();
     await tester.pumpWidget(_app(repo, const MeusAgendamentosPage()));
     await tester.pump();
-    expect(find.text('Avaliar'), findsOneWidget);
-    await tester.tap(find.text('Avaliar'));
-    await tester.pumpAndSettle();
     expect(find.text('Avaliar atendimento'), findsOneWidget);
+    await tester.tap(find.text('Avaliar atendimento'));
+    await tester.pumpAndSettle();
+    expect(find.text('Avaliar atendimento'), findsWidgets);
     // Sem nota, não envia.
     await tester.tap(find.text('Enviar avaliação'));
     await tester.pumpAndSettle();
@@ -174,7 +174,7 @@ void main() {
     await tester.tap(find.text('Enviar avaliação'));
     await tester.pumpAndSettle();
     expect(find.text('Avaliação enviada. Obrigado!'), findsOneWidget);
-    expect(find.text('Avaliar'), findsNothing);
+    expect(find.text('Avaliar atendimento'), findsNothing);
     expect(find.textContaining('Sua avaliação: ★ 5'), findsOneWidget);
     expect(repo.avaliacaoDoAgendamento('ag0')?.comentario, 'Corte perfeito');
   });

@@ -381,3 +381,13 @@ bloqueio de cliente faltoso; cliente do Top Salão pediu sinal de
 
 **Aceite:** dono vê o histórico de faltas antes de confirmar cliente
 recorrente faltoso; nenhum cliente é bloqueado sem decisão do dono.
+
+### 35. Sem ExpansionTile + histórico do cliente pelo WhatsApp ✅
+Pedido do João em 31/12/2026: "Só ajustaria pra não precisar de ter expansiontile. Não precisa na aba de horários. E outra coisa: o cliente não consegue ver os agendamentos passados, como ele vai avaliar a barbearia e o barbeiro?"
+
+- **Sem ExpansionTile**: aba **Horários da barbearia** mostra o conteúdo direto (a seção já é uma aba própria) e os **Horários do barbeiro** no modal dele também vêm abertos. Não restou nenhum ExpansionTile no app.
+- **Causa dos passados invisíveis**: agendamento manual do dono ou feito sem conta em outro aparelho não tem `clienteUid` nem id guardado no aparelho do cliente, então nunca entrava no cache escopado dele — não aparecia em **Anteriores** e não dava para avaliar. Passado feito neste aparelho (id local) ou logado já aparecia.
+- **Buscar pelo WhatsApp**: em Meus agendamentos, cliente logado informa o WhatsApp usado ao agendar e os agendamentos sem conta com esse número são vinculados à conta (`clienteTelefoneDigitos` no agendamento x `telefoneDigitos` no perfil, conferido nas regras), aparecendo em **Anteriores** com **Avaliar atendimento** em destaque e aviso de quantos faltam avaliar. Ao logar com WhatsApp já informado neste aparelho, o vínculo é automático. Sem conta, a tela explica que entrar guarda o histórico para avaliar em qualquer aparelho.
+- **Regras**: `firestore.rules` atualizado (listagem/vínculo pelo WhatsApp do perfil) — **publicar nos consoles QA (`navalha-qa`) e produção (`navalha-prod-485b0`)**. Agendamento antigo sem `clienteTelefoneDigitos` ganha o campo quando o dono abre o painel uma vez (backfill); até lá, o vínculo pelo WhatsApp não o encontra.
+
+**Aceite:** aba de horários sem ExpansionTile; passado manual/sem conta aparece em Anteriores após buscar pelo WhatsApp logado e pode ser avaliado; sem conta neste aparelho e logado em outro aparelho o passado continua visível com Avaliar.

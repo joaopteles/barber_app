@@ -94,6 +94,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Horários de Rafael Souza'), findsOneWidget);
     expect(find.textContaining('Quando ele atende'), findsOneWidget);
+    // Sem ExpansionTile: horários já vêm abertos (feature 35).
+    expect(find.byType(ExpansionTile), findsNothing);
     expect(
       find.textContaining('fora do horário da barbearia'),
       findsOneWidget,
@@ -114,5 +116,7 @@ void main() {
       find.textContaining('horários de cada barbeiro ficam na Equipe'),
       findsOneWidget,
     );
+    // Aba própria não precisa de ExpansionTile: conteúdo direto.
+    expect(find.byType(ExpansionTile), findsNothing);
   });
 }

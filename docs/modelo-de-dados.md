@@ -33,6 +33,7 @@ Perfil de quem fez login (implementado; coleção `users`). Cliente tem conta op
 | `email` | string | Do Auth |
 | `papel` | string | `dono`, `barbeiro` ou `cliente` |
 | `barbeariaId` | string? | Nulo para cliente e para dono ainda sem barbearia |
+| `telefone` / `telefoneDigitos` | string? | WhatsApp informado pelo cliente (feature 35); os dígitos ligam à conta os agendamentos sem conta/manuais com o mesmo número |
 
 ### `barbearias/{barbeariaId}`
 
@@ -102,6 +103,7 @@ Os horários livres são calculados: jornada do dia − agendamentos existentes 
 | `clienteUid` | string? | `uid` da conta do cliente se agendou logado (feature 19); nulo sem conta ou manual. Lista só do próprio cliente ou do dono da barbearia |
 | `clienteNome` | string | Sempre gravado (manual ou não) |
 | `clienteTelefone` | string | Para contato/lembrete |
+| `clienteTelefoneDigitos` | string | Só dígitos do WhatsApp (feature 35): cliente logado com o mesmo número no perfil lista/vincula o agendamento sem conta/manual para ver o histórico e avaliar |
 | `servicoId` | string | |
 | `servicoNome` | string | Cópia no ato (serviço pode mudar de nome/preço depois) |
 | `duracaoMin` | int | Cópia no ato |

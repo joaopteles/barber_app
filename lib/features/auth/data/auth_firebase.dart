@@ -45,6 +45,7 @@ class AuthRepositoryFirebase extends AuthRepository {
             orElse: () => Papel.dono,
           ),
           barbeariaId: (dados['barbeariaId'] as String?) ?? barbeariaId,
+          telefone: dados['telefone'] as String?,
         );
       } else {
         await _db.collection('users').doc(user.uid).set(usuario.toJson());

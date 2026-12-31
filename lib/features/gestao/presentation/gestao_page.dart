@@ -885,28 +885,32 @@ class _GestaoState extends State<_Gestao> {
         if (_secao == 2) ...[
           const SecaoTitulo('Horários da barbearia'),
           Card(
-            child: ExpansionTile(
-              initiallyExpanded: true,
-              leading: const Icon(Icons.schedule, color: AppColors.ambar),
-              title: Text(
-                'Barbearia hoje: ${resumoIntervalos(barbearia.intervalosNoDia(DateTime.now()))}',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: const Text(
-                'Quando a barbearia abre · feriados e dias fechados. '
-                'Os horários de cada barbeiro ficam na Equipe.',
-              ),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    0,
-                    AppSpacing.md,
-                    AppSpacing.md,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.schedule, color: AppColors.ambar),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Barbearia hoje: ${resumoIntervalos(barbearia.intervalosNoDia(DateTime.now()))}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
                   ),
-                  child: SecaoHorarios(barbearia: barbearia),
-                ),
-              ],
+                  const SizedBox(height: AppSpacing.xs),
+                  const Text(
+                    'Quando a barbearia abre · feriados e dias fechados. '
+                    'Os horários de cada barbeiro ficam na Equipe.',
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  SecaoHorarios(barbearia: barbearia),
+                ],
+              ),
             ),
           ),
         ],
@@ -937,7 +941,6 @@ class _GestaoState extends State<_Gestao> {
                             builder: (_) => _ModalBarbeiro(
                               barbeiro: b,
                               barbearia: barbearia,
-                              abrirHorarios: true,
                             ),
                           );
                           if (editado != null) {
@@ -1504,16 +1507,12 @@ class _ModalBarbeiro extends StatefulWidget {
     required this.barbeiro,
     this.novo = false,
     this.barbearia,
-    this.abrirHorarios = false,
   });
   final Barbeiro barbeiro;
   final bool novo;
 
   /// Para avisar quando a jornada passa do horário da barbearia.
   final Barbearia? barbearia;
-
-  /// Atalho da Equipe: abre já na seção de horários do barbeiro.
-  final bool abrirHorarios;
 
   @override
   State<_ModalBarbeiro> createState() => _ModalBarbeiroState();
@@ -1656,46 +1655,48 @@ class _ModalBarbeiroState extends State<_ModalBarbeiro> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            initiallyExpanded: widget.abrirHorarios,
-            leading: const Icon(Icons.schedule, color: AppColors.ambar),
-            title: Text(
-              _nome.text.trim().isEmpty
-                  ? 'Horários do barbeiro'
-                  : 'Horários de ${_nome.text.trim()}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              'Quando ele atende · '
-              'Hoje: ${resumoIntervalos(_jornada[DateTime.now().weekday] ?? const [])}',
-            ),
+          Row(
             children: [
-              if (widget.barbearia != null &&
-                  jornadaForaDoFuncionamento(
-                      _jornada, widget.barbearia!.funcionamento))
-                const Padding(
-                  padding: EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: Row(
-                    children: [
-                      Icon(Icons.warning_amber,
-                          color: AppColors.ambar, size: 18),
-                      SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          'Parte desses horários está fora do horário '
-                          'da barbearia e não aparece pra agendar.',
-                          style: TextStyle(color: AppColors.ambar),
-                        ),
-                      ),
-                    ],
-                  ),
+              const Icon(Icons.schedule, color: AppColors.ambar),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  _nome.text.trim().isEmpty
+                      ? 'Horários do barbeiro'
+                      : 'Horários de ${_nome.text.trim()}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-              EditorHorariosSemana(
-                horarios: _jornada,
-                onSalvar: (novos) => setState(() => _jornada = novos),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Quando ele atende · '
+            'Hoje: ${resumoIntervalos(_jornada[DateTime.now().weekday] ?? const [])}',
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (widget.barbearia != null &&
+              jornadaForaDoFuncionamento(
+                  _jornada, widget.barbearia!.funcionamento))
+            const Padding(
+              padding: EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Row(
+                children: [
+                  Icon(Icons.warning_amber, color: AppColors.ambar, size: 18),
+                  SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'Parte desses horários está fora do horário '
+                      'da barbearia e não aparece pra agendar.',
+                      style: TextStyle(color: AppColors.ambar),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          EditorHorariosSemana(
+            horarios: _jornada,
+            onSalvar: (novos) => setState(() => _jornada = novos),
           ),
           if (_erro != null) ...[
             const SizedBox(height: AppSpacing.sm),

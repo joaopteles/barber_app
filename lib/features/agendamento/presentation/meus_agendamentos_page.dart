@@ -37,15 +37,21 @@ class MeusAgendamentosPage extends StatelessWidget {
         if (a.clienteNome.isEmpty) continue;
         final bool ehMeu;
         if (usuario != null) {
-          // Logado: só a conta e o que foi feito neste aparelho.
-          // Nome/WhatsApp sozinhos não mostram agendamento de
-          // outra pessoa com o mesmo nome.
-          ehMeu = a.clienteUid == usuario.id || idsLocais.contains(a.id);
+          // Logado: a conta, o que foi feito neste aparelho e o
+          // agendamento ainda sem conta com o WhatsApp informado
+          // (manual do dono, por exemplo, quando ele está no
+          // cache). Nome sozinho não mostra agendamento alheio.
+          final digitos = digitosTelefone(telefone ?? usuario.telefone ?? '');
+          ehMeu = a.clienteUid == usuario.id ||
+              idsLocais.contains(a.id) ||
+              (a.clienteUid == null &&
+                  digitos.length >= 10 &&
+                  a.clienteTelefoneDigitos == digitos);
         } else {
           ehMeu = idsLocais.contains(a.id) ||
               (telefone != null &&
-                  telefone.isNotEmpty &&
-                  a.clienteTelefone == telefone) ||
+                  digitosTelefone(telefone).length >= 10 &&
+                  a.clienteTelefoneDigitos == digitosTelefone(telefone)) ||
               (nome != null && a.clienteNome == nome) ||
               (nome == null && a.clienteNome == 'Você (demo)');
         }
@@ -81,6 +87,13 @@ class MeusAgendamentosPage extends StatelessWidget {
 
     final mostrarConta = usuario == null || usuario.ehCliente;
 
+    // Atendimentos terminados ainda sem avaliação: o caminho para
+    // avaliar precisa estar na cara, não escondido no fim da lista.
+    final pendentesAvaliar = anteriores
+        .where((i) =>
+            podeAvaliar(i.$2) && repo.avaliacaoDoAgendamento(i.$2.id) == null)
+        .length;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Meus agendamentos'),
@@ -109,19 +122,41 @@ class MeusAgendamentosPage extends StatelessWidget {
               _CartaoConta(usuario: usuario),
               const SizedBox(height: AppSpacing.md),
             ],
+            if (usuario != null) ...[
+              const _CartaoBuscarWhatsApp(),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (pendentesAvaliar > 0) ...[
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.star, color: AppColors.ambar),
+                  title: Text(
+                    pendentesAvaliar == 1
+                        ? 'Você tem 1 atendimento para avaliar'
+                        : 'Você tem $pendentesAvaliar atendimentos '
+                            'para avaliar',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: const Text(
+                    'Estão em Anteriores, aqui embaixo.',
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
             if (itens.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(AppSpacing.lg),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.event_note,
                       size: 56,
                       color: AppColors.dourado,
                     ),
-                    SizedBox(height: AppSpacing.md),
-                    Text(
+                    const SizedBox(height: AppSpacing.md),
+                    const Text(
                       'Nenhum agendamento ainda',
                       style: TextStyle(
                         fontSize: 18,
@@ -130,8 +165,17 @@ class MeusAgendamentosPage extends StatelessWidget {
                     ),
                     SizedBox(height: AppSpacing.xs),
                     Text(
-                      'Quando você agendar, aparece aqui.',
-                      style: TextStyle(color: AppColors.cinza),
+                      usuario == null
+                          ? 'Quando você agendar neste aparelho, aparece '
+                              'aqui. Agendou em outro aparelho ou no '
+                              'balcão? Entre na sua conta e busque pelo '
+                              'WhatsApp para ver o histórico e avaliar.'
+                          : 'Quando você agendar, aparece aqui. Agendou '
+                              'sem conta ou no balcão? Busque pelo '
+                              'WhatsApp acima para trazer o histórico '
+                              'e avaliar.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AppColors.cinza),
                     ),
                   ],
                 ),
@@ -188,7 +232,10 @@ class _CartaoConta extends StatelessWidget {
         child: ListTile(
           leading: const Icon(Icons.person, color: AppColors.ambar),
           title: const Text('Entrar'),
-          subtitle: const Text('Veja seus agendamentos em qualquer aparelho.'),
+          subtitle: const Text(
+            'Guarde seu histórico, avalie atendimentos e veja tudo '
+            'em qualquer aparelho.',
+          ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
@@ -207,6 +254,120 @@ class _CartaoConta extends StatelessWidget {
         trailing: TextButton(
           onPressed: () => cubit.sair(),
           child: const Text('Sair'),
+        ),
+      ),
+    );
+  }
+}
+
+/// Agendamento feito sem conta em outro aparelho ou lançado pelo
+/// dono no balcão não tem vínculo com a conta: o cliente informa
+/// o WhatsApp usado ao agendar e o histórico é vinculado, para
+/// aparecer em Anteriores e poder avaliar (feature 35).
+class _CartaoBuscarWhatsApp extends StatefulWidget {
+  const _CartaoBuscarWhatsApp();
+
+  @override
+  State<_CartaoBuscarWhatsApp> createState() => _CartaoBuscarWhatsAppState();
+}
+
+class _CartaoBuscarWhatsAppState extends State<_CartaoBuscarWhatsApp> {
+  final _telefone = TextEditingController();
+  bool _buscando = false;
+  String? _mensagem;
+
+  @override
+  void dispose() {
+    _telefone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _buscar() async {
+    setState(() {
+      _buscando = true;
+      _mensagem = null;
+    });
+    try {
+      final encontrados =
+          await context.read<AppCubit>().buscarPorWhatsApp(_telefone.text);
+      if (!mounted) return;
+      setState(() {
+        _buscando = false;
+        _mensagem = encontrados == 0
+            ? 'Nenhum agendamento novo com esse WhatsApp. Confira o '
+                'número usado ao agendar.'
+            : encontrados == 1
+                ? '1 agendamento trazido para sua conta.'
+                : '$encontrados agendamentos trazidos para sua conta.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _buscando = false;
+        _mensagem = e is StateError
+            ? e.message
+            : 'Não foi possível buscar. Tente de novo.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.search, color: AppColors.ambar),
+                SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Não achou um agendamento?',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            const Text(
+              'Agendou sem conta, em outro aparelho ou no balcão? '
+              'Informe o WhatsApp usado ao agendar para trazer o '
+              'histórico e avaliar.',
+              style: TextStyle(color: AppColors.cinza),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _telefone,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'WhatsApp com DDD',
+                      prefixIcon: Icon(Icons.phone),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                FilledButton(
+                  // Tema usa largura total; dentro da Row precisa
+                  // de largura própria.
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(96, 54),
+                  ),
+                  onPressed: _buscando ? null : _buscar,
+                  child: Text(_buscando ? 'Buscando...' : 'Buscar'),
+                ),
+              ],
+            ),
+            if (_mensagem != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(_mensagem!),
+            ],
+          ],
         ),
       ),
     );
@@ -361,9 +522,9 @@ class _RodapeAvaliacao extends StatelessWidget {
     if (!podeAvaliar(agendamento)) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.sm),
-      child: OutlinedButton.icon(
+      child: FilledButton.icon(
         icon: const Icon(Icons.star_border),
-        label: const Text('Avaliar'),
+        label: const Text('Avaliar atendimento'),
         onPressed: () => mostrarModalAvaliacao(
           context,
           barbearia: barbearia,
@@ -548,6 +709,11 @@ class _CartaoAgendamento extends StatelessWidget {
         .primeiroOuNulo;
     final futuro = ag.ocupaHorario && !ag.fim.isBefore(DateTime.now());
     final cancelado = ag.status == StatusAgendamento.cancelado;
+    // Anterior aguardando avaliação não fica apagado: é a ação
+    // que o cliente veio fazer aqui.
+    final aguardandoAvaliacao =
+        podeAvaliar(ag) && repo.avaliacaoDoAgendamento(ag.id) == null;
+    final apagadoEfetivo = apagado && !aguardandoAvaliacao;
 
     final cartao = Card(
       key: ValueKey('agendamento-${ag.id}'),
@@ -569,7 +735,9 @@ class _CartaoAgendamento extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
-                          color: apagado ? AppColors.cinza : AppColors.dourado,
+                          color: apagadoEfetivo
+                              ? AppColors.cinza
+                              : AppColors.dourado,
                         ),
                       ),
                       if (mostrarData)
@@ -630,7 +798,7 @@ class _CartaoAgendamento extends StatelessWidget {
       ),
     );
 
-    return apagado ? Opacity(opacity: 0.65, child: cartao) : cartao;
+    return apagadoEfetivo ? Opacity(opacity: 0.65, child: cartao) : cartao;
   }
 }
 

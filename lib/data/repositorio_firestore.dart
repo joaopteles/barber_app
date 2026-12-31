@@ -183,6 +183,9 @@ Map<String, dynamic> agendamentoParaMap(Agendamento a) => {
       'servicoId': a.servicoId,
       'clienteNome': a.clienteNome,
       'clienteTelefone': a.clienteTelefone,
+      // Só dígitos (feature 35): chave para o cliente encontrar e
+      // vincular à conta agendamento sem conta/manual dele.
+      'clienteTelefoneDigitos': a.clienteTelefoneDigitos,
       'clienteUid': a.clienteUid,
       'inicio': Timestamp.fromDate(a.inicio),
       'fim': Timestamp.fromDate(a.fim),
@@ -569,6 +572,7 @@ class RepositorioFirestore extends Repositorio {
             for (final d in snap.docs) {
               _agendamentos[d.id] = agendamentoDeMap(d.id, d.data());
             }
+            _backfillDigitos(snap.docs);
             _backfillOcupacoes();
             aoMudar?.call();
           },
@@ -664,6 +668,73 @@ class RepositorioFirestore extends Repositorio {
     }
     if (vinculados > 0) aoMudar?.call();
     return vinculados;
+  }
+
+  /// Vincula à conta os agendamentos sem conta com esse WhatsApp
+  /// (feature 35): manual do dono ou feito sem conta em outro
+  /// aparelho. As regras só deixam listar/vincular quando os
+  /// dígitos batem com o `telefoneDigitos` do perfil de quem está
+  /// logado — por isso o perfil precisa ser salvo antes (ver
+  /// AppCubit.buscarPorWhatsApp). Agendamento antigo sem
+  /// `clienteTelefoneDigitos` entra depois do backfill, quando o
+  /// dono abre o painel uma vez.
+  @override
+  Future<int> vincularPorTelefone({
+    required String clienteUid,
+    required String telefone,
+  }) async {
+    final digitos = digitosTelefone(telefone);
+    if (digitos.length < 10) return 0;
+    var vinculados = 0;
+    try {
+      final snap = await _db
+          .collection('agendamentos')
+          .where('clienteTelefoneDigitos', isEqualTo: digitos)
+          .get();
+      for (final doc in snap.docs) {
+        final ag = agendamentoDeMap(doc.id, doc.data());
+        if (ag.clienteUid != null) continue;
+        try {
+          await doc.reference.update({'clienteUid': clienteUid});
+          _agendamentos[ag.id] = ag.copyWith(clienteUid: clienteUid);
+          vinculados++;
+        } catch (e) {
+          ultimoErro = '$e';
+        }
+      }
+    } catch (e) {
+      // Regras ainda sem a feature 35 publicadas: segue sem
+      // vincular, sem quebrar o login.
+      ultimoErro = '$e';
+    }
+    if (vinculados > 0) aoMudar?.call();
+    return vinculados;
+  }
+
+  /// Grava `clienteTelefoneDigitos` nos agendamentos antigos
+  /// visíveis que ainda não têm o campo (feature 35), para o
+  /// cliente conseguir encontrá-los pelo WhatsApp. Quem consegue
+  /// gravar é o dono da barbearia (abrir o painel uma vez basta);
+  /// falha em silêncio para quem não pode.
+  void _backfillDigitos(
+      Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+    final faltando = docs.where((d) {
+      final dados = d.data();
+      final telefone = dados['clienteTelefone'] as String? ?? '';
+      return dados['clienteTelefoneDigitos'] == null &&
+          digitosTelefone(telefone).isNotEmpty;
+    }).toList();
+    if (faltando.isEmpty) return;
+    final lote = _db.batch();
+    for (final doc in faltando) {
+      lote.update(doc.reference, {
+        'clienteTelefoneDigitos':
+            digitosTelefone(doc.data()['clienteTelefone'] as String? ?? ''),
+      });
+    }
+    lote.commit().catchError((Object e) {
+      ultimoErro = '$e';
+    });
   }
 
   void _gravar(String colecao, String id, Map<String, dynamic> dados) {

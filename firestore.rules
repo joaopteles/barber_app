@@ -16,6 +16,12 @@ rules_version = '2';
 // - Cliente agenda sem conta (clienteUid nulo) como sempre; esse
 //   agendamento só é lido um a um pelo id guardado no aparelho
 //   (ids novos são aleatórios), nunca listado por terceiros.
+// - Histórico pelo WhatsApp (feature 35): agendamento sem conta
+//   ou manual do dono pode ser listado/vinculado pelo cliente
+//   logado cujo perfil tem o mesmo telefoneDigitos do
+//   agendamento (clienteTelefoneDigitos) — é assim que o passado
+//   aparece em "Meus agendamentos" para avaliar, mesmo agendando
+//   em outro aparelho ou no balcão.
 // - Gestão só do dono vinculado (users/{uid}.barbeariaId), e o
 //   vínculo só pode apontar para barbearia criada por ele
 //   (barbearias/{id}.donoUid == uid) ou já vinculada antes.
@@ -56,6 +62,15 @@ service cloud.firestore {
         : null;
     }
 
+    // WhatsApp (só dígitos) salvo no perfil, para vincular o
+    // histórico sem conta/manual (feature 35).
+    function meuTelefoneDigitos() {
+      return logado() &&
+        exists(/databases/$(database)/documents/users/$(uid()))
+        ? meuPerfil().get('telefoneDigitos', null)
+        : null;
+    }
+
     function donoDe(barbeariaId) {
       return logado() &&
         minhaBarbeariaId() != null &&
@@ -79,11 +94,18 @@ service cloud.firestore {
     // só pode ser criado para barbearia dele (donoUid == uid);
     // vínculo já existente pode ser mantido.
     match /users/{userId} {
+      // WhatsApp do perfil (feature 35): nulo ou só dígitos.
+      function telefoneValido() {
+        let digitos = request.resource.data.get('telefoneDigitos', null);
+        return digitos == null ||
+          (digitos is string && digitos.matches('^[0-9]{10,15}$'));
+      }
+
       allow read: if logado() && uid() == userId;
-      allow create: if logado() && uid() == userId &&
+      allow create: if logado() && uid() == userId && telefoneValido() &&
         (request.resource.data.get('barbeariaId', null) == null ||
          criadorDe(request.resource.data.barbeariaId));
-      allow update: if logado() && uid() == userId &&
+      allow update: if logado() && uid() == userId && telefoneValido() &&
         (request.resource.data.get('barbeariaId', null) ==
            resource.data.get('barbeariaId', null) ||
          request.resource.data.get('barbeariaId', null) == null ||
@@ -164,7 +186,14 @@ service cloud.firestore {
         resource.data.get('clienteUid', null) == null ||
         (logado() && resource.data.get('clienteUid', null) == uid());
       allow list: if donoDe(resource.data.barbeariaId) ||
-        (logado() && resource.data.get('clienteUid', null) == uid());
+        (logado() && resource.data.get('clienteUid', null) == uid()) ||
+        // Sem conta/manual com o WhatsApp do perfil (feature 35):
+        // o cliente lista para vincular à conta e ver o histórico.
+        (logado() &&
+         resource.data.get('clienteUid', null) == null &&
+         meuTelefoneDigitos() != null &&
+         resource.data.get('clienteTelefoneDigitos', '') ==
+           meuTelefoneDigitos());
 
       // Sem conta (clienteUid nulo) ou logado agendando para si.
       // Manual é só do dono da barbearia, sem clienteUid.
@@ -208,9 +237,10 @@ service cloud.firestore {
          request.resource.data.diff(resource.data)
            .affectedKeys().hasOnly(['status']) &&
          request.resource.data.status == 'cancelado') ||
-        // Vincular à conta um agendamento feito sem conta neste
-        // aparelho (o app só chama para ids locais com o mesmo
-        // WhatsApp; só o campo clienteUid muda, para o próprio uid).
+        // Vincular à conta um agendamento sem conta: feito neste
+        // aparelho (id local guardado) ou encontrado pelo WhatsApp
+        // do perfil (feature 35, listagem acima). Só o campo
+        // clienteUid muda, para o próprio uid.
         (logado() &&
          resource.data.get('clienteUid', null) == null &&
          request.resource.data.diff(resource.data)

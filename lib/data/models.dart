@@ -7,6 +7,14 @@ extension PrimeiroOuNulo<T> on Iterable<T> {
 
 enum Papel { dono, barbeiro, cliente }
 
+/// Só os dígitos de um telefone/WhatsApp, para comparar o mesmo
+/// número com máscaras diferentes ("(31) 99999-0000" x "31999990000").
+/// É a chave que liga um agendamento sem conta (ou manual, criado
+/// pelo dono) à conta do cliente quando ele entra e informa o
+/// WhatsApp (feature 35).
+String digitosTelefone(String telefone) =>
+    telefone.replaceAll(RegExp(r'\D'), '');
+
 /// Ciclo do atendimento (feature 17): confirmado → compareceu
 /// (check-in) → concluído; ou falta (no-show) e cancelado.
 enum StatusAgendamento { confirmado, compareceu, concluido, falta, cancelado }
@@ -309,6 +317,11 @@ class Agendamento {
   final String servicoId;
   final String clienteNome;
   final String clienteTelefone;
+
+  /// WhatsApp só com dígitos: gravado no Firestore como
+  /// `clienteTelefoneDigitos` para o cliente encontrar e vincular
+  /// à conta os agendamentos sem conta/manuais dele (feature 35).
+  String get clienteTelefoneDigitos => digitosTelefone(clienteTelefone);
 
   /// Conta do cliente que agendou logado (feature 19). Nulo em
   /// agendamento sem conta ou manual: nome + WhatsApp continuam

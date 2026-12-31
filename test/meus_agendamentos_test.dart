@@ -121,11 +121,11 @@ void main() {
 
     // Passado na seção Anteriores, com Avaliar, depois dos futuros.
     expect(find.text('Anteriores'), findsOneWidget);
-    expect(find.text('Avaliar'), findsOneWidget);
+    expect(find.text('Avaliar atendimento'), findsOneWidget);
     expect(_y(tester, find.text('11:00')),
         lessThan(_y(tester, find.text('Anteriores'))));
     expect(_y(tester, find.text('Anteriores')),
-        lessThan(_y(tester, find.text('Avaliar'))));
+        lessThan(_y(tester, find.text('Avaliar atendimento'))));
 
     // Cancelado separado no fim e rotulado.
     expect(find.text('Cancelados'), findsOneWidget);
@@ -152,5 +152,112 @@ void main() {
     expect(find.text('Nenhum agendamento ainda'), findsOneWidget);
     expect(find.text('PRÓXIMO'), findsNothing);
     expect(find.text('Anteriores'), findsNothing);
+    // Sem beco sem saída: explica como trazer o histórico.
+    expect(find.textContaining('Busque pelo WhatsApp'), findsWidgets);
+  });
+
+  testWidgets(
+      'manual passado aparece em Anteriores ao buscar pelo WhatsApp '
+      'logado, e dá para avaliar', (tester) async {
+    _telaAlta(tester);
+    final repo = RepositorioSeed();
+    final hoje = DateTime.now();
+    // Lançado pelo dono no balcão (manual, sem conta), já passado:
+    // antes da feature 35 o cliente nunca via esse atendimento.
+    final manual = repo.criarAgendamento(
+      barbeariaId: 'b1',
+      barbeiroId: 'bar1',
+      servicoId: 's1',
+      clienteNome: 'Ana',
+      clienteTelefone: '(31) 98888-7777',
+      inicio: DateTime(hoje.year, hoje.month, hoje.day - 1, 10),
+      duracaoMinutos: 30,
+      manual: true,
+    );
+    final cubit = AppCubit(repo, AuthRepositoryFake());
+    await cubit.cadastrarCliente(
+      nome: 'Ana',
+      email: 'ana@exemplo.com',
+      senha: 'segredo',
+    );
+    await tester.pumpWidget(_app(cubit));
+    await tester.pump();
+    await tester.pump();
+
+    // Ainda sem vínculo: não aparece, mas o caminho está na tela.
+    expect(find.text('Anteriores'), findsNothing);
+    expect(find.text('Não achou um agendamento?'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'WhatsApp com DDD'),
+      '31988887777',
+    );
+    await tester.tap(find.text('Buscar'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('1 agendamento trazido'), findsOneWidget);
+    expect(find.text('Anteriores'), findsOneWidget);
+    expect(find.text('Você tem 1 atendimento para avaliar'), findsOneWidget);
+    expect(find.text('Avaliar atendimento'), findsOneWidget);
+    expect(
+      repo.agendamentosDoCliente(cubit.state.usuario!.id).map((a) => a.id),
+      contains(manual.id),
+    );
+
+    // Avalia de verdade pelo botão.
+    await tester.tap(find.text('Avaliar atendimento'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('estrela-barbearia-5')));
+    await tester.tap(find.byKey(const ValueKey('estrela-barbeiro-5')));
+    await tester.tap(find.text('Enviar avaliação'));
+    await tester.pumpAndSettle();
+    expect(repo.avaliacaoDoAgendamento(manual.id), isNotNull);
+    expect(find.text('Avaliar atendimento'), findsNothing);
+  });
+
+  testWidgets('sem conta neste aparelho, passado aparece e avalia',
+      (tester) async {
+    _telaAlta(tester);
+    final repo = RepositorioSeed();
+    final hoje = DateTime.now();
+    final passado = repo.criarAgendamento(
+      barbeariaId: 'b1',
+      barbeiroId: 'bar2',
+      servicoId: 's2',
+      clienteNome: 'Beto',
+      clienteTelefone: '(31) 97777-6666',
+      inicio: DateTime(hoje.year, hoje.month, hoje.day - 3, 11),
+      duracaoMinutos: 20,
+    );
+    final cubit = AppCubit(repo, AuthRepositoryFake());
+    // Como ao agendar: id guardado no aparelho + identificação.
+    await cubit.registrarAgendamentoLocal(passado.id);
+    await cubit.identificarCliente('Beto', '(31) 97777-6666');
+    await tester.pumpWidget(_app(cubit));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Anteriores'), findsOneWidget);
+    expect(find.text('Avaliar atendimento'), findsOneWidget);
+    // Visitante vê o convite para guardar o histórico na conta.
+    expect(find.textContaining('Guarde seu histórico'), findsOneWidget);
+  });
+
+  testWidgets('logado, passado da conta aparece em qualquer aparelho',
+      (tester) async {
+    _telaAlta(tester);
+    final repo = RepositorioSeed();
+    final cubit = AppCubit(repo, AuthRepositoryFake());
+    // Conta demo de cliente: ag0 (passado) já vinculado a ela.
+    await cubit.entrar(
+      AuthRepositoryFake.emailDemoCliente,
+      AuthRepositoryFake.senhaDemoCliente,
+    );
+    await tester.pumpWidget(_app(cubit));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Anteriores'), findsOneWidget);
+    expect(find.text('Avaliar atendimento'), findsOneWidget);
   });
 }

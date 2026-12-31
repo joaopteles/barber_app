@@ -100,6 +100,18 @@ abstract class Repositorio {
     required List<String> agendamentosLocaisIds,
   }) async =>
       0;
+
+  /// Vincula à conta os agendamentos sem conta com esse WhatsApp
+  /// (feature 35): feitos sem conta em outro aparelho ou lançados
+  /// manualmente pelo dono, que por isso não apareciam em "Meus
+  /// agendamentos" nem podiam ser avaliados pelo cliente. Só
+  /// agendamento ainda sem conta (`clienteUid` nulo) e com os
+  /// mesmos dígitos de telefone. Retorna quantos foram vinculados.
+  Future<int> vincularPorTelefone({
+    required String clienteUid,
+    required String telefone,
+  }) async =>
+      0;
   Barbeiro adicionarBarbeiro(String barbeariaId, String nome,
       {String? fotoUrl,
       int comissaoPercentual = 50,
@@ -697,6 +709,24 @@ class RepositorioSeed extends Repositorio {
       if (a.clienteUid == null &&
           agendamentosLocaisIds.contains(a.id) &&
           a.clienteTelefone.replaceAll(RegExp(r'\D'), '') == digitos) {
+        _agendamentos[i] = a.copyWith(clienteUid: clienteUid);
+        vinculados++;
+      }
+    }
+    return vinculados;
+  }
+
+  @override
+  Future<int> vincularPorTelefone({
+    required String clienteUid,
+    required String telefone,
+  }) async {
+    final digitos = digitosTelefone(telefone);
+    if (digitos.length < 10) return 0;
+    var vinculados = 0;
+    for (var i = 0; i < _agendamentos.length; i++) {
+      final a = _agendamentos[i];
+      if (a.clienteUid == null && a.clienteTelefoneDigitos == digitos) {
         _agendamentos[i] = a.copyWith(clienteUid: clienteUid);
         vinculados++;
       }

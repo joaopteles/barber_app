@@ -67,6 +67,8 @@ void main() {
       );
       final mapa = agendamentoParaMap(a);
       expect(mapa['inicio'], isA<Timestamp>());
+      // Dígitos do WhatsApp para vincular histórico (feature 35).
+      expect(mapa['clienteTelefoneDigitos'], '31999998888');
       final volta = agendamentoDeMap('ag1', mapa);
       expect(volta.inicio, a.inicio);
       expect(volta.clienteTelefone, '(31) 99999-8888');
