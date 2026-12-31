@@ -94,10 +94,12 @@ Push 1 dia e 2 horas antes do horário, para cliente e barbeiro.
 
 **Configuração concluída em 30/12/2026:** `firestore.rules` publicado nos consoles QA (`navalha-qa`) e produção (`navalha-prod-485b0`) e chaves VAPID geradas nos dois projetos e preenchidas em `Env._vapidQa`/`_vapidProd` (`lib/core/env.dart`), então o token FCM já é registrado para usuário logado que ativar os lembretes. Resta só a limitação acima: envio garantido com o app fechado exige Blaze + Cloud Function. No iPhone, notificação web exige o PWA instalado na tela de início (iOS 16.4+).
 
-### 14. Lista de espera
-Dia cheio: cliente entra na fila; vagou horário, é avisado.
+### 14. Sugestão de barbearias próximas com horários disponíveis (pós-MVP) 💤
+Decisão do João em 31/12/2026: a **lista de espera saiu do roadmap** e entra no lugar esta sugestão, para depois do lançamento do MVP. Justificativa: lista de espera tem efeito pequeno sem push garantido (o aviso precisa chegar na hora em que vaga, e hoje o envio garantido com app fechado depende de Blaze + Cloud Function, feature 13); quem está com pressa para cortar não espera fila, procura outro lugar. Sugerir barbearias próximas **com horário livre** ataca a pressa de verdade e vira aquisição: cliente que não achou vaga numa barbearia descobre outra pelo app, e a barbearia nova ganha cliente sem pagar marketplace.
 
-**Aceite:** cancelamento dispara aviso para o primeiro da fila do dia/barbeiro.
+Reaproveita a lista por proximidade da feature 21 ("Perto de mim", distância no card): quando o dia/barbeiro escolhido está cheio — ou direto na lista, com filtro "com horário hoje/amanhã" — mostrar as barbearias próximas que têm horário disponível no período, com o próximo horário livre no card e caminho direto para agendar.
+
+**Aceite:** cliente com pressa vê, a partir da lista por proximidade, quais barbearias perto dele têm horário livre hoje/amanhã e agenda sem sair do fluxo; barbearia sem horário no período não é sugerida como disponível.
 
 ### 15. Lojas (Android/iOS)
 Builds assinados, assinatura via loja, publicação. White-label continua fora.
