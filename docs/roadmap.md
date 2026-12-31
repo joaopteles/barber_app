@@ -218,3 +218,166 @@ Pedido do João em 30/12/2026: "eu ainda não gostei dos horários é porque eu 
 - **Relação entre os dois**: jornada com trecho fora do horário da barbearia mostra aviso na Equipe e no modal — esse trecho não aparece pra agendar, porque a grade do cliente continua sendo a interseção dos dois.
 
 **Aceite:** dono distingue de relance onde edita a abertura da barbearia e onde edita quando cada barbeiro atende; jornada fora do funcionamento é avisada; grade do cliente inalterada.
+
+## Melhorias vindas das reclamações dos concorrentes (31/12/2026)
+
+Levantamento de reclamações reais de AppBarber, Top Salão, Trinks e
+Booksy (Reclame Aqui e avaliações 1–2 estrelas nas lojas; detalhe e
+fontes em [benchmark.md](benchmark.md)). O padrão que mais se repete
+não é falta de feature: é **cobrança/cancelamento confuso, bloqueio
+duro por atraso, suporte que não resolve, login que trava o cliente e
+medo de perder a agenda/dados**. Os itens abaixo entram como
+compromissos de produto, em ordem de prioridade. Esforço estimado:
+P = dias, M = 1–2 semanas, L = mais que isso (inclui backend/pagamento).
+
+### 26. Assinatura sem armadilha (junto da feature 11) — esforço M
+A reclamação nº 1 dos quatro concorrentes é cobrança: renovação sem
+aviso, reajuste silencioso, multa de fidelidade, cobrança após
+cancelar, remover o cartão sem cancelar a assinatura e cancelamento
+só por e-mail/suporte com prazo de dias. Regras do Rente ao lançar a
+assinatura (feature 11):
+
+- Preço final na tela, com imposto incluído e o valor por barbeiro
+  explícito — nada de "+ impostos" sem alíquota nem preço escondido.
+- Cancelar dentro do app, em poucos toques, sem falar com suporte,
+  sem multa e sem fidelidade; acesso vale até o fim do período pago
+  e a tela confirma a data em que para de cobrar.
+- Aviso antes de renovar e antes de qualquer reajuste, com o valor
+  novo; reajuste nunca silencioso.
+- Remover cartão e cancelar assinatura são ações separadas e a tela
+  diz isso em texto curto; cancelar encerra a recorrência de verdade
+  (nada de token cobrando depois).
+- Estorno simples nos primeiros 7 dias e recibo de cada cobrança no
+  app/e-mail.
+
+**Aceite:** dono assina, cancela sozinho no app e recebe confirmação
+com a data final; nenhuma cobrança depois do cancelamento; reajuste
+só vale após aviso.
+
+### 27. Bloqueio brando por inadimplência (junto da feature 11) — esforço P/M
+Booksy/Top Salão têm reclamação de conta bloqueada integralmente com
+1 dia de atraso — inclusive sem ver a própria agenda do dia. No Rente,
+atraso nunca apaga nem sequestra a agenda:
+
+- Carência de alguns dias após o vencimento, com aviso no app antes
+  de qualquer restrição.
+- Mesmo inadimplente, o dono continua **vendo** a agenda (modo
+  leitura), exportando os dados e o cliente já marcado consegue ver/
+  cancelar o próprio horário; só agendamento novo e gestão ficam
+  restritos.
+- Pagou (Pix/cartão), destrava na hora, sem esperar compensação de
+  boleto para liberar a agenda.
+
+**Aceite:** com assinatura vencida há 1 dia, dono abre a agenda do
+dia normalmente; bloqueio total de leitura nunca acontece.
+
+### 28. Exportar e importar os dados da barbearia — esforço M
+Medo de perder base de clientes/histórico ao trocar de sistema é o
+que prende barbearia em app ruim, e exportação costuma ser parcial
+(só nome/telefone, sem histórico/comissão). Diferencial de confiança:
+
+- Exportar em CSV/planilha, a qualquer momento e mesmo
+  inadimplente: clientes (nome, WhatsApp), agendamentos futuros,
+  histórico de atendimentos, comissões por período e avaliações.
+- Importar clientes por CSV na implantação (migração de outro app ou
+  da planilha), com prévia e deduplicação por WhatsApp.
+
+**Aceite:** dono baixa os dados completos sem pedir ao suporte e
+importa uma lista de clientes sem duplicar quem já existe.
+
+### 29. Agenda do dia sempre acessível (queda/offline) — esforço M
+Top Salão concentra reclamação de app fora do ar em dia cheio, sem
+acesso à agenda nem cliente conseguindo agendar, e suporte sem
+resposta. Mitigações no Rente:
+
+- Cache local da agenda do dia/semana no aparelho do dono: sem
+  internet ou com o backend fora, ele continua vendo quem vem hoje.
+- Botão de imprimir/exportar a agenda do dia (plano B no papel).
+- Mensagem de erro honesta quando algo falha (o que aconteceu e o
+  que fazer), nunca tela em branco nem erro genérico.
+
+**Aceite:** com a rede desligada, dono abre o painel e vê os
+atendimentos de hoje já carregados; exportar o dia gera arquivo
+legível.
+
+### 30. Cliente agenda sem fricção de login — esforço P
+Avaliações 1 estrela do AppBarber repetem: código SMS que nunca
+chega, login em loop, e-mail de confirmação travando o agendamento,
+cliente desistindo e voltando ao WhatsApp. O Rente já agenda sem
+conta e sem baixar app (link/PWA); manter e reforçar:
+
+- Nunca exigir conta, SMS ou confirmação de e-mail para agendar,
+  cancelar ou remarcar pelo link.
+- Sessão do cliente logado não desloga sozinha; recuperação de senha
+  continua simples (feature 20).
+- Agendar mais de um serviço no mesmo atendimento sem confusão
+  (combo como serviço próprio já resolve o caso comum; avaliar
+  seleção múltipla somando duração/preço se aparecer demanda).
+
+**Aceite:** cliente novo agenda do link em menos de 1 minuto sem
+criar conta; cliente logado não é deslogado entre visitas.
+
+### 31. Lembrete que confirma, sem spam — esforço M/L
+Reclamações dos dois lados: lembrete que não chega (falta) e
+notificação duplicada/de marketing que não dá para desligar
+(AppBarber). Evolução da feature 13:
+
+- Envio garantido com app fechado (Blaze + Cloud Function, já
+  desenhado na feature 13) e, no lembrete, ações de 1 toque:
+  **Confirmar**, **Cancelar**, **Remarcar** — confirmação ativa reduz
+  falta mais que aviso passivo.
+- Preferências claras por pessoa: só lembrete do meu horário, sem
+  marketing; nada de notificação duplicada do mesmo evento.
+- Canal WhatsApp como opção do dono no futuro, com custo transparente
+  por mensagem (concorrente cobra lembrete como adicional pago sem
+  deixar claro) — nunca embutido escondido no plano.
+
+**Aceite:** cliente confirma/cancela pelo lembrete e a agenda reflete
+na hora; quem desligou marketing continua recebendo só o lembrete do
+próprio horário, uma vez por momento (1 dia e 2 horas).
+
+### 32. Suporte dentro do app — esforço P
+"Suporte horrível/não resolve há meses" aparece em AppBarber, Trinks
+e Top Salão; assistente automático que não entende o problema também
+(Trinks). Sem prometer o que não dá:
+
+- Ajuda contextual curta nas telas de gestão e botão **Falar com
+  suporte** (WhatsApp/e-mail) dentro do app, já levando o contexto
+  (barbearia, tela, erro) para não repetir a história.
+- Status do serviço visível quando houver incidente, em vez de o
+  dono descobrir pela reclamação do cliente.
+
+**Aceite:** dono chega ao suporte humano em 2 toques de qualquer tela
+da gestão, sem procurar contato fora do app.
+
+### 33. Comissão e relatórios auditáveis — esforço M
+Instabilidade que impede ver relatório de comissão e cobrança de
+recorrência errada aparecem no Trinks; comissão é dinheiro do
+barbeiro e precisa fechar sem discussão. O Rente já tem % editável e
+acumulado semana/mês (feature 23); completar:
+
+- Exportar fechamento de comissão por período (CSV/PDF) por barbeiro,
+  com os atendimentos que compõem o valor.
+- Histórico de alteração do percentual (quem mudou, quando, de
+  quanto para quanto), para fechamento antigo não mudar de valor
+  retroativamente sem registro.
+
+**Aceite:** dono exporta o fechamento do mês e cada barbeiro confere
+atendimento a atendimento; mudar o % hoje não altera fechamento já
+exportado.
+
+### 34. Proteção contra falta recorrente — esforço M/L
+Falta é a dor nº 1 e concorrente vende "proteção contra faltas" e
+bloqueio de cliente faltoso; cliente do Top Salão pediu sinal de
+50% para não desmarcar. Avaliar, sem virar comanda/PDV:
+
+- Sinal opcional configurável pelo dono (Pix) para agendar, abatido
+  no atendimento, com regra de devolução clara em cancelamento no
+  prazo — só se houver demanda real das primeiras barbearias, porque
+  mexe com pagamento do cliente final.
+- Aviso ao dono quando um WhatsApp já faltou X vezes, com opção de
+  exigir confirmação manual daquele cliente (sem bloquear ninguém
+  automaticamente).
+
+**Aceite:** dono vê o histórico de faltas antes de confirmar cliente
+recorrente faltoso; nenhum cliente é bloqueado sem decisão do dono.
