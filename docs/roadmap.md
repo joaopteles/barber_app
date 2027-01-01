@@ -418,3 +418,38 @@ pacote, sem implementar ainda.
 **Aceite:** funil cadastro/agendamento visível com abandono por
 etapa; crash de loja chega com stack trace; nenhum evento carrega
 dado pessoal.
+
+### 37. Home limpa + cadastro guiado + avaliação óbvia ✅
+Feedback do João em 01/01/2027.
+
+- **Home**: foto de fundo poluída saiu — cabeçalho fixo em
+  gradiente grafite com a frase legível, e só o conteúdo abaixo
+  rola (nada sobe por cima da frase). "Sou barbearia" virou
+  **Sou barbeiro**, com subtítulo "Cadastrar minha barbearia"
+  ("Gerenciar sua agenda" para quem já é dono).
+- **Cadastro guiado (onboarding)** ao criar conta/barbearia, em
+  4 passos: nome e **foto da barbearia** (a que o cliente vê na
+  lista/página), **equipe** com os horários de cada barbeiro,
+  **serviços** com nome, preço, duração e **foto do serviço**
+  (`Servico.fotoUrl`, mostrada na página da barbearia e na
+  escolha do serviço), resumo. Dá para pular; tudo editável
+  depois em **Ajustes** (novo item **Nome e foto**, com refazer
+  o cadastro guiado; equipe e serviços já tinham edição, serviço
+  ganhou foto no modal). Foto do aparelho vira data URL
+  redimensionada, igual à do barbeiro; URL também aceita.
+  Sem mudança nas regras do Firestore (dono já escreve
+  barbearia/serviço).
+- **Avaliação óbvia**: atendimento terminado sem nota vai para o
+  **topo de Meus agendamentos** ("Avalie seu atendimento" +
+  **Avaliar agora**), fora de Anteriores; a **home** avisa no
+  cartão Meus agendamentos quantos faltam avaliar; a **página da
+  barbearia** mostra banner para avaliar quando o cliente tem
+  atendimento pendente ali; confirmação de atendimento passado
+  tem **Avaliar atendimento** em destaque. Depois de avaliar, o
+  atendimento desce para Anteriores com a nota.
+
+**Aceite:** frase da home fixa e legível rolando a tela; conta
+nova de dono cai no cadastro guiado e sai com foto, equipe com
+horários e serviços com foto; cliente com atendimento passado
+vê onde avaliar sem caçar, na home, na barbearia e em Meus
+agendamentos.

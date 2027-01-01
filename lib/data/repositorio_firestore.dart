@@ -173,6 +173,7 @@ Map<String, dynamic> servicoParaMap(Servico s) => {
       'duracaoMinutos': s.duracaoMinutos,
       'preco': s.preco,
       'descricao': s.descricao,
+      'fotoUrl': s.fotoUrl,
     };
 
 Servico servicoDeMap(String id, Map<String, dynamic> m) => Servico(
@@ -182,6 +183,7 @@ Servico servicoDeMap(String id, Map<String, dynamic> m) => Servico(
       duracaoMinutos: (m['duracaoMinutos'] as num?)?.toInt() ?? 30,
       preco: (m['preco'] as num?)?.toDouble() ?? 0,
       descricao: m['descricao'] as String? ?? '',
+      fotoUrl: m['fotoUrl'] as String?,
     );
 
 Map<String, dynamic> agendamentoParaMap(Agendamento a) => {
@@ -1174,6 +1176,7 @@ class RepositorioFirestore extends Repositorio {
         nome: s.nome,
         duracaoMinutos: s.duracaoMinutos,
         preco: s.preco,
+        fotoUrl: s.fotoUrl,
       );
       _servicos.add(servico);
       servicosNovos.add(servico);

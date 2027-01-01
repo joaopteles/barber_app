@@ -106,12 +106,17 @@ class _AgendarPageState extends State<AgendarPage> {
                     ),
                   ),
                   child: ListTile(
-                    leading: Icon(
-                      _servico?.id == s.id
-                          ? Icons.check_circle
-                          : Icons.content_cut,
-                      color: AppColors.ambar,
-                    ),
+                    leading: _servico?.id == s.id
+                        ? const Icon(
+                            Icons.check_circle,
+                            color: AppColors.ambar,
+                          )
+                        : FotoRente(
+                            url: s.fotoUrl,
+                            altura: 48,
+                            largura: 48,
+                            raio: AppRadius.sm,
+                          ),
                     title: Text(
                       s.nome,
                       style: const TextStyle(fontWeight: FontWeight.w700),

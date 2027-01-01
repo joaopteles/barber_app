@@ -207,9 +207,9 @@ class ConfirmacaoPage extends StatelessWidget {
             if (podeAvaliar(agendamento) &&
                 repo.avaliacaoDoAgendamento(agendamento.id) == null) ...[
               const SizedBox(height: AppSpacing.md),
-              OutlinedButton.icon(
+              FilledButton.icon(
                 icon: const Icon(Icons.star_border),
-                label: const Text('Avaliar'),
+                label: const Text('Avaliar atendimento'),
                 onPressed: () => mostrarModalAvaliacao(
                   context,
                   barbearia: barbearia,

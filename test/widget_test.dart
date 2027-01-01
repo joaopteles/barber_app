@@ -54,10 +54,32 @@ void main() {
     expect(find.text('RENTE'), findsWidgets);
     expect(find.text('Dom Corte'), findsNothing);
     expect(find.text('SOU CLIENTE'), findsOneWidget);
-    expect(find.text('SOU BARBEARIA'), findsOneWidget);
+    expect(find.text('SOU BARBEIRO'), findsOneWidget);
+    expect(find.text('Cadastrar minha barbearia'), findsOneWidget);
+    expect(find.text('SOU BARBEARIA'), findsNothing);
+    // Fundo limpo: nenhuma foto atrás da frase principal.
+    expect(find.byType(FotoRente), findsNothing);
     expect(find.text('QA'), findsOneWidget);
     expect(find.textContaining('AMBIENTE QA'), findsNothing);
     expect(find.textContaining('dados de teste'), findsNothing);
+  });
+
+  testWidgets('home: frase fixa no topo, só o conteúdo abaixo rola',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const RenteApp());
+    await tester.pump();
+    final frase = find.textContaining('SEU PRÓXIMO CORTE');
+    expect(frase, findsOneWidget);
+    final topoAntes = tester.getRect(frase).top;
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    // A frase não sai do lugar nem é coberta pelo scroll.
+    expect(frase, findsOneWidget);
+    expect(tester.getRect(frase).top, topoAntes);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('página da barbearia pelo slug tem identidade e serviços',
@@ -223,10 +245,10 @@ void main() {
     await tester.pumpWidget(const RenteApp());
     await tester.pump();
     expect(find.text('SOU CLIENTE'), findsOneWidget);
-    expect(find.text('SOU BARBEARIA'), findsOneWidget);
+    expect(find.text('SOU BARBEIRO'), findsOneWidget);
     // Fundo/contêiner de ponta a ponta.
     expect(tester.getSize(find.byType(ConteudoCentral)).width, 1920);
-    expect(tester.getSize(find.byType(CustomScrollView)).width, 1920);
+    expect(tester.getSize(find.byType(ListView)).width, 1920);
     // Conteúdo interno só com o padding confortável (48 de cada
     // lado em 1920), bem além do antigo limite de 1040.
     final grade = tester.getRect(find.byType(GradeResponsiva).first);
@@ -235,7 +257,7 @@ void main() {
     expect(grade.width, greaterThan(1040));
     // Os dois cartões de perfil dividem a largura lado a lado.
     final cliente = tester.getRect(find.text('SOU CLIENTE'));
-    final barbearia = tester.getRect(find.text('SOU BARBEARIA'));
+    final barbearia = tester.getRect(find.text('SOU BARBEIRO'));
     expect(barbearia.left, greaterThan(960));
     expect((cliente.top - barbearia.top).abs(), lessThan(2));
     expect(tester.takeException(), isNull);

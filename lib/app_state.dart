@@ -268,7 +268,7 @@ class AppCubit extends Cubit<AppState> {
   /// dela, vincula e promove o papel para dono. Sem isso, a gestão
   /// NÃO deve cair numa barbearia de demonstração — e quem entrou
   /// como cliente não fica num beco sem saída ao tocar
-  /// "Sou barbearia": cria a dele com a mesma conta.
+  /// "Sou barbeiro": cria a dele com a mesma conta.
   Future<Usuario> criarMinhaBarbearia(String nomeBarbearia) async {
     final atual = state.usuario;
     if (atual == null) {

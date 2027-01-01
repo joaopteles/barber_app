@@ -119,18 +119,18 @@ void main() {
     expect(_y(tester, find.text('10:30')),
         lessThan(_y(tester, find.text('11:00'))));
 
-    // Passado na seção Anteriores, com Avaliar, depois dos futuros.
-    expect(find.text('Anteriores'), findsOneWidget);
-    expect(find.text('Avaliar atendimento'), findsOneWidget);
-    expect(_y(tester, find.text('11:00')),
-        lessThan(_y(tester, find.text('Anteriores'))));
-    expect(_y(tester, find.text('Anteriores')),
-        lessThan(_y(tester, find.text('Avaliar atendimento'))));
+    // Passado aguardando avaliação em destaque no TOPO, com
+    // botão direto, antes até do próximo agendamento.
+    expect(find.text('Avalie seu atendimento'), findsOneWidget);
+    expect(find.text('Avaliar agora'), findsOneWidget);
+    expect(_y(tester, find.text('Avaliar agora')),
+        lessThan(_y(tester, find.text('PRÓXIMO'))));
+    expect(find.text('Anteriores'), findsNothing);
 
     // Cancelado separado no fim e rotulado.
     expect(find.text('Cancelados'), findsOneWidget);
     expect(find.text('Cancelado'), findsOneWidget);
-    expect(_y(tester, find.text('Anteriores')),
+    expect(_y(tester, find.text('11:00')),
         lessThan(_y(tester, find.text('Cancelados'))));
     expect(_y(tester, find.text('Cancelados')),
         lessThan(_y(tester, find.text('16:00'))));
@@ -157,7 +157,7 @@ void main() {
   });
 
   testWidgets(
-      'manual passado aparece em Anteriores ao buscar pelo WhatsApp '
+      'manual passado aparece para avaliar ao buscar pelo WhatsApp '
       'logado, e dá para avaliar', (tester) async {
     _telaAlta(tester);
     final repo = RepositorioSeed();
@@ -195,24 +195,35 @@ void main() {
     await tester.tap(find.text('Buscar'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Avalie seu atendimento'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('1 agendamento trazido'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.textContaining('1 agendamento trazido'), findsOneWidget);
-    expect(find.text('Anteriores'), findsOneWidget);
-    expect(find.text('Você tem 1 atendimento para avaliar'), findsOneWidget);
-    expect(find.text('Avaliar atendimento'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Avaliar agora'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Avaliar agora'), findsOneWidget);
     expect(
       repo.agendamentosDoCliente(cubit.state.usuario!.id).map((a) => a.id),
       contains(manual.id),
     );
 
-    // Avalia de verdade pelo botão.
-    await tester.tap(find.text('Avaliar atendimento'));
+    // Avalia de verdade pelo botão em destaque.
+    await tester.tap(find.text('Avaliar agora'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('estrela-barbearia-5')));
     await tester.tap(find.byKey(const ValueKey('estrela-barbeiro-5')));
     await tester.tap(find.text('Enviar avaliação'));
     await tester.pumpAndSettle();
     expect(repo.avaliacaoDoAgendamento(manual.id), isNotNull);
-    expect(find.text('Avaliar atendimento'), findsNothing);
+    expect(find.text('Avaliar agora'), findsNothing);
+    // Avaliado, desce para Anteriores com a nota.
+    expect(find.text('Anteriores'), findsOneWidget);
   });
 
   testWidgets('sem conta neste aparelho, passado aparece e avalia',
@@ -237,8 +248,8 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Anteriores'), findsOneWidget);
-    expect(find.text('Avaliar atendimento'), findsOneWidget);
+    expect(find.text('Avalie seu atendimento'), findsOneWidget);
+    expect(find.text('Avaliar agora'), findsOneWidget);
     // Visitante vê o convite para guardar o histórico na conta.
     expect(find.textContaining('Guarde seu histórico'), findsOneWidget);
   });
@@ -257,7 +268,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Anteriores'), findsOneWidget);
-    expect(find.text('Avaliar atendimento'), findsOneWidget);
+    expect(find.text('Avalie seu atendimento'), findsOneWidget);
+    expect(find.text('Avaliar agora'), findsOneWidget);
   });
 }

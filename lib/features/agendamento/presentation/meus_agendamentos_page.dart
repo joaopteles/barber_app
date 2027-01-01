@@ -19,48 +19,75 @@ import 'agendar_page.dart';
 /// Agendamentos do cliente. Logado (conta opcional, feature 19),
 /// mostra os vinculados à conta em qualquer aparelho; sem conta,
 /// os guardados neste aparelho (ids locais + nome/WhatsApp).
+
+/// Agendamentos do cliente neste aparelho/conta: logado, os da
+/// conta + os deste aparelho + sem conta com o WhatsApp dele;
+/// sem conta, os guardados aqui. Usado em Meus agendamentos, no
+/// aviso da home e no banner da página da barbearia.
+List<(Barbearia, Agendamento)> agendamentosDoCliente(AppCubit cubit) {
+  final repo = cubit.repo;
+  final usuario = cubit.state.usuario;
+  final nome = cubit.state.clienteNome;
+  final telefone = cubit.state.clienteTelefone;
+  final idsLocais = cubit.state.agendamentosLocaisIds;
+  final itens = <(Barbearia, Agendamento)>[];
+  final vistos = <String>{};
+  for (final b in repo.barbearias()) {
+    for (final a in repo.agendamentos(b.id)) {
+      // Ocupação pública (sem cliente) nunca é "meu".
+      if (a.clienteNome.isEmpty) continue;
+      final bool ehMeu;
+      if (usuario != null) {
+        // Logado: a conta, o que foi feito neste aparelho e o
+        // agendamento ainda sem conta com o WhatsApp informado
+        // (manual do dono, por exemplo, quando ele está no
+        // cache). Nome sozinho não mostra agendamento alheio.
+        final digitos = digitosTelefone(telefone ?? usuario.telefone ?? '');
+        ehMeu = a.clienteUid == usuario.id ||
+            idsLocais.contains(a.id) ||
+            (a.clienteUid == null &&
+                digitos.length >= 10 &&
+                a.clienteTelefoneDigitos == digitos);
+      } else {
+        ehMeu = idsLocais.contains(a.id) ||
+            (telefone != null &&
+                digitosTelefone(telefone).length >= 10 &&
+                a.clienteTelefoneDigitos == digitosTelefone(telefone)) ||
+            (nome != null && a.clienteNome == nome) ||
+            (nome == null && a.clienteNome == 'Você (demo)');
+      }
+      if (ehMeu && vistos.add(a.id)) itens.add((b, a));
+    }
+  }
+  itens.sort((x, y) => x.$2.inicio.compareTo(y.$2.inicio));
+  return itens;
+}
+
+/// Atendimentos terminados ainda sem avaliação do cliente.
+/// É o que a home e a página da barbearia destacam para o
+/// cliente não precisar caçar onde avaliar.
+List<(Barbearia, Agendamento)> pendentesDeAvaliacao(
+  AppCubit cubit, {
+  String? barbeariaId,
+}) {
+  return agendamentosDoCliente(cubit)
+      .where((i) =>
+          (barbeariaId == null || i.$1.id == barbeariaId) &&
+          podeAvaliar(i.$2) &&
+          cubit.repo.avaliacaoDoAgendamento(i.$2.id) == null)
+      .toList()
+    ..sort((x, y) => y.$2.inicio.compareTo(x.$2.inicio));
+}
+
 class MeusAgendamentosPage extends StatelessWidget {
   const MeusAgendamentosPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.watch<AppCubit>();
-    final repo = cubit.repo;
     final usuario = cubit.state.usuario;
-    final nome = cubit.state.clienteNome;
-    final telefone = cubit.state.clienteTelefone;
-    final idsLocais = cubit.state.agendamentosLocaisIds;
 
-    final itens = <(Barbearia, Agendamento)>[];
-    final vistos = <String>{};
-    for (final b in repo.barbearias()) {
-      for (final a in repo.agendamentos(b.id)) {
-        // Ocupação pública (sem cliente) nunca é "meu".
-        if (a.clienteNome.isEmpty) continue;
-        final bool ehMeu;
-        if (usuario != null) {
-          // Logado: a conta, o que foi feito neste aparelho e o
-          // agendamento ainda sem conta com o WhatsApp informado
-          // (manual do dono, por exemplo, quando ele está no
-          // cache). Nome sozinho não mostra agendamento alheio.
-          final digitos = digitosTelefone(telefone ?? usuario.telefone ?? '');
-          ehMeu = a.clienteUid == usuario.id ||
-              idsLocais.contains(a.id) ||
-              (a.clienteUid == null &&
-                  digitos.length >= 10 &&
-                  a.clienteTelefoneDigitos == digitos);
-        } else {
-          ehMeu = idsLocais.contains(a.id) ||
-              (telefone != null &&
-                  digitosTelefone(telefone).length >= 10 &&
-                  a.clienteTelefoneDigitos == digitosTelefone(telefone)) ||
-              (nome != null && a.clienteNome == nome) ||
-              (nome == null && a.clienteNome == 'Você (demo)');
-        }
-        if (ehMeu && vistos.add(a.id)) itens.add((b, a));
-      }
-    }
-    itens.sort((x, y) => x.$2.inicio.compareTo(y.$2.inicio));
+    final itens = agendamentosDoCliente(cubit);
 
     // Leitura rápida: próximo em destaque, futuros agrupados por
     // data, anteriores apagados e cancelados fora do caminho.
@@ -89,12 +116,13 @@ class MeusAgendamentosPage extends StatelessWidget {
 
     final mostrarConta = usuario == null || usuario.ehCliente;
 
-    // Atendimentos terminados ainda sem avaliação: o caminho para
-    // avaliar precisa estar na cara, não escondido no fim da lista.
-    final pendentesAvaliar = anteriores
-        .where((i) =>
-            podeAvaliar(i.$2) && repo.avaliacaoDoAgendamento(i.$2.id) == null)
-        .length;
+    // Atendimentos terminados ainda sem avaliação vão para o
+    // TOPO, com botão direto: avaliar não pode ficar escondido
+    // em Anteriores no fim da lista (feedback do João).
+    final pendentes = pendentesDeAvaliacao(cubit);
+    final idsPendentes = pendentes.map((i) => i.$2.id).toSet();
+    final anterioresSemPendentes =
+        anteriores.where((i) => !idsPendentes.contains(i.$2.id)).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -105,6 +133,12 @@ class MeusAgendamentosPage extends StatelessWidget {
         child: ListView(
           padding: paddingPagina(context),
           children: [
+            if (pendentes.isNotEmpty) ...[
+              const _TituloSecao('Avalie seu atendimento'),
+              for (final (barbearia, ag) in pendentes)
+                _CartaoAvaliar(barbearia: barbearia, agendamento: ag),
+              const SizedBox(height: AppSpacing.md),
+            ],
             if (proximo != null) ...[
               _CartaoProximo(
                 barbearia: proximo.$1,
@@ -115,35 +149,18 @@ class MeusAgendamentosPage extends StatelessWidget {
             ],
             if (futuros.isNotEmpty) ...[
               CartaoLembretes(
+                key: const ValueKey('lembretes'),
                 agendamentos: [for (final i in futuros) i.$2],
                 papel: PapelDestinatario.cliente,
               ),
               const SizedBox(height: AppSpacing.md),
             ],
             if (mostrarConta) ...[
-              _CartaoConta(usuario: usuario),
+              _CartaoConta(key: const ValueKey('conta'), usuario: usuario),
               const SizedBox(height: AppSpacing.md),
             ],
             if (usuario != null) ...[
-              const _CartaoBuscarWhatsApp(),
-              const SizedBox(height: AppSpacing.md),
-            ],
-            if (pendentesAvaliar > 0) ...[
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.star, color: AppColors.ambar),
-                  title: Text(
-                    pendentesAvaliar == 1
-                        ? 'Você tem 1 atendimento para avaliar'
-                        : 'Você tem $pendentesAvaliar atendimentos '
-                            'para avaliar',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  subtitle: const Text(
-                    'Estão em Anteriores, aqui embaixo.',
-                  ),
-                ),
-              ),
+              const _CartaoBuscarWhatsApp(key: ValueKey('buscar-whatsapp')),
               const SizedBox(height: AppSpacing.md),
             ],
             if (itens.isEmpty)
@@ -191,9 +208,9 @@ class MeusAgendamentosPage extends StatelessWidget {
                   mostrarData: grupo.key == 'Esta semana',
                 ),
             ],
-            if (anteriores.isNotEmpty) ...[
+            if (anterioresSemPendentes.isNotEmpty) ...[
               const _TituloSecao('Anteriores'),
-              for (final (barbearia, ag) in anteriores)
+              for (final (barbearia, ag) in anterioresSemPendentes)
                 _CartaoAgendamento(
                   barbearia: barbearia,
                   agendamento: ag,
@@ -222,7 +239,7 @@ class MeusAgendamentosPage extends StatelessWidget {
 /// criar conta; cliente logado vê o nome e pode sair. Dono logado
 /// não precisa do cartão aqui.
 class _CartaoConta extends StatelessWidget {
-  const _CartaoConta({required this.usuario});
+  const _CartaoConta({super.key, required this.usuario});
 
   final Usuario? usuario;
 
@@ -372,7 +389,7 @@ class _CartaoConta extends StatelessWidget {
 /// o WhatsApp usado ao agendar e o histórico é vinculado, para
 /// aparecer em Anteriores e poder avaliar (feature 35).
 class _CartaoBuscarWhatsApp extends StatefulWidget {
-  const _CartaoBuscarWhatsApp();
+  const _CartaoBuscarWhatsApp({super.key});
 
   @override
   State<_CartaoBuscarWhatsApp> createState() => _CartaoBuscarWhatsAppState();
@@ -593,6 +610,77 @@ class _MenuFuturo extends StatelessWidget {
         PopupMenuItem(value: 'remarcar', child: Text('Remarcar')),
         PopupMenuItem(value: 'cancelar', child: Text('Cancelar')),
       ],
+    );
+  }
+}
+
+/// Atendimento terminado aguardando avaliação, em destaque no
+/// topo de Meus agendamentos: serviço, barbearia, barbeiro e
+/// botão grande que abre a avaliação na hora.
+class _CartaoAvaliar extends StatelessWidget {
+  const _CartaoAvaliar({required this.barbearia, required this.agendamento});
+
+  final Barbearia barbearia;
+  final Agendamento agendamento;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = context.watch<AppCubit>().repo;
+    final servico = repo
+        .servicos(barbearia.id)
+        .where((s) => s.id == agendamento.servicoId)
+        .primeiroOuNulo;
+    final barbeiro = repo
+        .barbeiros(barbearia.id)
+        .where((b) => b.id == agendamento.barbeiroId)
+        .primeiroOuNulo;
+    return Card(
+      key: ValueKey('avaliar-${agendamento.id}'),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: const BorderSide(color: AppColors.dourado, width: 1.6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.star, color: AppColors.ambar),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Como foi seu ${servico?.nome ?? 'atendimento'}?',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              '${barbearia.nome}'
+              '${barbeiro == null ? '' : ' · com ${barbeiro.nome}'}'
+              ' · ${formatarData(agendamento.inicio)} '
+              'às ${formatarHora(agendamento.inicio)}',
+              style: const TextStyle(color: AppColors.cinza),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton.icon(
+              icon: const Icon(Icons.star_border),
+              label: const Text('Avaliar agora'),
+              onPressed: () => mostrarModalAvaliacao(
+                context,
+                barbearia: barbearia,
+                agendamento: agendamento,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

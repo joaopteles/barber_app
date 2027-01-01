@@ -14,7 +14,11 @@ import 'barbearias_page.dart';
 /// Entrada do app. O cliente pode chegar pelo LINK da barbearia
 /// (/b/<slug>) ou escolher na lista de barbearias (feature 21,
 /// com busca e proximidade); a home apresenta o Rente e separa
-/// cliente de barbearia.
+/// cliente de barbeiro.
+///
+/// O cabeçalho com a frase é FIXO no topo (fundo limpo, sem foto
+/// poluindo o contraste) e só o conteúdo abaixo rola — nada
+/// sobe por cima da frase (feedback do João, 01/01/2027).
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -22,82 +26,40 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<AppCubit, AppState>(
       builder: (context, state) {
-        final demo = state.barbearias.first;
+        final pendentesAvaliar =
+            pendentesDeAvaliacao(context.read<AppCubit>()).length;
         return Scaffold(
-          body: ConteudoCentral(
-            child: CustomScrollView(
-              slivers: [
-                SliverAppBar(
-                  expandedHeight: 320,
-                  pinned: true,
-                  backgroundColor: AppColors.grafite,
-                  title: const Text(
-                    'RENTE',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 3,
-                    ),
-                  ),
-                  actions: [
-                    SeloAmbiente(isProd: Env.isProd, label: Env.label),
-                    IconButton(
-                      icon: Icon(
-                        state.logado ? Icons.person : Icons.login,
-                      ),
-                      tooltip: state.logado ? state.usuarioNome : 'Entrar',
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              LoginPage(comoCliente: state.ehCliente),
-                        ),
-                      ),
-                    ),
-                  ],
-                  flexibleSpace: FlexibleSpaceBar(
-                    background: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        FotoRente(url: demo.capaUrl),
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                AppColors.grafite,
-                              ],
-                              stops: [0.35, 1],
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          left: margemPagina(context),
-                          right: margemPagina(context),
-                          bottom: AppSpacing.md,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'SEU PRÓXIMO CORTE,\nSEM FILA E SEM LIGAÇÃO.',
-                                style:
-                                    Theme.of(context).textTheme.displayMedium,
-                              ),
-                              const SizedBox(height: AppSpacing.xs),
-                              const Text(
-                                'Sua barbearia rente à pele.',
-                                style: TextStyle(color: AppColors.ambar),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+          appBar: AppBar(
+            backgroundColor: AppColors.grafite,
+            title: const Text(
+              'RENTE',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                letterSpacing: 3,
+              ),
+            ),
+            actions: [
+              SeloAmbiente(isProd: Env.isProd, label: Env.label),
+              IconButton(
+                icon: Icon(
+                  state.logado ? Icons.person : Icons.login,
+                ),
+                tooltip: state.logado ? state.usuarioNome : 'Entrar',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => LoginPage(comoCliente: state.ehCliente),
                   ),
                 ),
-                SliverPadding(
-                  padding: paddingPagina(context),
-                  sliver: SliverList.list(
+              ),
+            ],
+          ),
+          body: ConteudoCentral(
+            child: Column(
+              children: [
+                const _CabecalhoFixo(),
+                Expanded(
+                  child: ListView(
+                    padding: paddingPagina(context),
                     children: [
                       if (state.aviso != null)
                         Card(
@@ -125,8 +87,10 @@ class HomePage extends StatelessWidget {
                         ),
                         _CartaoPerfil(
                           icone: Icons.storefront,
-                          titulo: 'Sou barbearia',
-                          descricao: 'Gerenciar sua agenda',
+                          titulo: 'Sou barbeiro',
+                          descricao: state.ehDono
+                              ? 'Gerenciar sua agenda'
+                              : 'Cadastrar minha barbearia',
                           rotuloBotao: state.ehDono
                               ? 'Abrir painel'
                               : state.ehCliente
@@ -150,9 +114,20 @@ class HomePage extends StatelessWidget {
                             color: AppColors.ambar,
                           ),
                           title: const Text('Meus agendamentos'),
-                          subtitle: state.ehCliente
-                              ? Text(state.usuarioNome ?? '')
-                              : null,
+                          subtitle: pendentesAvaliar > 0
+                              ? Text(
+                                  pendentesAvaliar == 1
+                                      ? '★ 1 atendimento para avaliar'
+                                      : '★ $pendentesAvaliar atendimentos '
+                                          'para avaliar',
+                                  style: const TextStyle(
+                                    color: AppColors.ambar,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                )
+                              : state.ehCliente
+                                  ? Text(state.usuarioNome ?? '')
+                                  : null,
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
@@ -170,6 +145,62 @@ class HomePage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Frase principal fixa no topo da home. Fundo limpo em gradiente
+/// grafite (sem foto atrás) para a frase ler com contraste em
+/// qualquer tela; quem rola é só a lista abaixo dela.
+class _CabecalhoFixo extends StatelessWidget {
+  const _CabecalhoFixo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.grafiteClaro, AppColors.grafite],
+        ),
+        border: Border(
+          bottom: BorderSide(color: AppColors.grafiteBorda),
+        ),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        margemPagina(context),
+        AppSpacing.lg,
+        margemPagina(context),
+        AppSpacing.lg,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 48,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AppColors.dourado,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'SEU PRÓXIMO CORTE,\nSEM FILA E SEM LIGAÇÃO.',
+            style: Theme.of(context).textTheme.displayMedium,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          const Text(
+            'Sua barbearia rente à pele.',
+            style: TextStyle(
+              color: AppColors.ambar,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -216,7 +247,7 @@ class _BotaoInstalar extends StatelessWidget {
   }
 }
 
-/// Cartão de escolha de perfil na entrada: cliente x barbearia,
+/// Cartão de escolha de perfil na entrada: cliente x barbeiro,
 /// visualmente bem distintos para ninguém se perder de área.
 class _CartaoPerfil extends StatelessWidget {
   const _CartaoPerfil({

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'tokens.dart';
 
@@ -460,6 +461,107 @@ class GradeResponsiva extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Seletor de foto do dono (barbearia, serviço): escolher imagem
+/// do aparelho (redimensionada, guardada como data URL, igual à
+/// foto do barbeiro) ou colar uma URL. Preview na hora; remover
+/// volta ao fallback. [onMudou] recebe a foto nova ou null.
+class SeletorFoto extends StatefulWidget {
+  const SeletorFoto({
+    super.key,
+    required this.fotoAtual,
+    required this.onMudou,
+    this.rotulo = 'Foto',
+    this.altura = 160,
+    this.larguraMaxima = 1024,
+  });
+
+  final String? fotoAtual;
+  final ValueChanged<String?> onMudou;
+  final String rotulo;
+  final double altura;
+
+  /// Lado maior da imagem do aparelho (capa maior, serviço menor).
+  final double larguraMaxima;
+
+  @override
+  State<SeletorFoto> createState() => _SeletorFotoState();
+}
+
+class _SeletorFotoState extends State<SeletorFoto> {
+  late String? _foto = widget.fotoAtual;
+  late final _url = TextEditingController(
+    text: (widget.fotoAtual ?? '').startsWith('data:')
+        ? ''
+        : (widget.fotoAtual ?? ''),
+  );
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  void _definir(String? foto) {
+    setState(() => _foto = foto);
+    widget.onMudou(foto);
+  }
+
+  Future<void> _escolher() async {
+    final arquivo = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: widget.larguraMaxima,
+      maxHeight: widget.larguraMaxima,
+      imageQuality: 72,
+    );
+    if (arquivo == null) return;
+    final bytes = await arquivo.readAsBytes();
+    if (!mounted) return;
+    _url.clear();
+    _definir('data:image/jpeg;base64,${base64Encode(bytes)}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FotoRente(url: _foto, altura: widget.altura, raio: AppRadius.md),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.photo_library),
+                label: Text('Escolher ${widget.rotulo.toLowerCase()}'),
+                onPressed: _escolher,
+              ),
+            ),
+            if (_foto != null)
+              TextButton(
+                onPressed: () {
+                  _url.clear();
+                  _definir(null);
+                },
+                child: const Text('Remover'),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextField(
+          controller: _url,
+          keyboardType: TextInputType.url,
+          decoration: InputDecoration(
+            labelText: 'URL da ${widget.rotulo.toLowerCase()} (opcional)',
+            prefixIcon: const Icon(Icons.link),
+          ),
+          onChanged: (valor) =>
+              _definir(valor.trim().isEmpty ? null : valor.trim()),
+        ),
+      ],
     );
   }
 }

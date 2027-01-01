@@ -252,6 +252,10 @@ class Barbearia {
       montarLinkPublico(slug.isEmpty ? id : slug, base: Uri.base);
 
   Barbearia copyWith({
+    String? nome,
+    String? fotoUrl,
+    String? capaUrl,
+    bool limparFoto = false,
     String? endereco,
     String? bairro,
     String? cidade,
@@ -267,7 +271,7 @@ class Barbearia {
   }) {
     return Barbearia(
       id: id,
-      nome: nome,
+      nome: nome ?? this.nome,
       bairro: bairro ?? this.bairro,
       cidade: cidade ?? this.cidade,
       slug: slug,
@@ -275,8 +279,8 @@ class Barbearia {
       descricao: descricao,
       nota: nota,
       avaliacoes: avaliacoes,
-      fotoUrl: fotoUrl,
-      capaUrl: capaUrl,
+      fotoUrl: limparFoto ? null : (fotoUrl ?? this.fotoUrl),
+      capaUrl: limparFoto ? null : (capaUrl ?? this.capaUrl),
       antecedenciaCancelamentoHoras:
           antecedenciaCancelamentoHoras ?? this.antecedenciaCancelamentoHoras,
       statusAssinatura: statusAssinatura ?? this.statusAssinatura,
@@ -348,6 +352,7 @@ class Servico {
     required this.duracaoMinutos,
     required this.preco,
     this.descricao = '',
+    this.fotoUrl,
   });
 
   final String id;
@@ -357,7 +362,18 @@ class Servico {
   final double preco;
   final String descricao;
 
-  Servico copyWith({String? nome, int? duracaoMinutos, double? preco}) {
+  /// Foto exemplificando o serviço (data URL do aparelho ou URL),
+  /// cadastrada pelo dono no onboarding/Ajustes e mostrada ao
+  /// cliente na página da barbearia e na escolha do serviço.
+  final String? fotoUrl;
+
+  Servico copyWith({
+    String? nome,
+    int? duracaoMinutos,
+    double? preco,
+    String? fotoUrl,
+    bool limparFoto = false,
+  }) {
     return Servico(
       id: id,
       barbeariaId: barbeariaId,
@@ -365,6 +381,7 @@ class Servico {
       duracaoMinutos: duracaoMinutos ?? this.duracaoMinutos,
       preco: preco ?? this.preco,
       descricao: descricao,
+      fotoUrl: limparFoto ? null : (fotoUrl ?? this.fotoUrl),
     );
   }
 }

@@ -8,6 +8,7 @@ import '../../../core/env.dart';
 import '../../../data/models.dart';
 import '../../gestao/presentation/gestao_page.dart';
 import '../../agendamento/presentation/agendar_page.dart';
+import '../../agendamento/presentation/meus_agendamentos_page.dart';
 
 /// Página pública da barbearia — é para cá que o LINK dela aponta
 /// (/b/<slug>). Identidade própria: capa, foto, nota, endereço,
@@ -64,6 +65,11 @@ class BarbeariaPage extends StatelessWidget {
     // Atalho de gestão só para o dono desta barbearia: visitante e
     // dono de outra não veem o botão na página pública.
     final ehDono = cubit.state.usuario?.barbeariaId == barbearia.id;
+    // Cliente com atendimento terminado aqui e ainda sem nota:
+    // o caminho para avaliar aparece na própria página, ao lado
+    // da nota que ele está vendo.
+    final pendentesAvaliar =
+        pendentesDeAvaliacao(cubit, barbeariaId: barbearia.id);
 
     return Scaffold(
       body: ConteudoCentral(
@@ -144,6 +150,38 @@ class BarbeariaPage extends StatelessWidget {
               padding: paddingPagina(context),
               sliver: SliverList.list(
                 children: [
+                  if (pendentesAvaliar.isNotEmpty) ...[
+                    Card(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        side: const BorderSide(
+                          color: AppColors.dourado,
+                          width: 1.6,
+                        ),
+                      ),
+                      child: ListTile(
+                        leading: const Icon(Icons.star, color: AppColors.ambar),
+                        title: Text(
+                          pendentesAvaliar.length == 1
+                              ? 'Avalie seu atendimento aqui'
+                              : 'Você tem ${pendentesAvaliar.length} '
+                                  'atendimentos para avaliar aqui',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        subtitle: const Text(
+                          'Toque para dar a nota da barbearia e do '
+                          'barbeiro.',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const MeusAgendamentosPage(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                   Row(
                     children: [
                       const Icon(
@@ -183,6 +221,12 @@ class BarbeariaPage extends StatelessWidget {
                     for (final s in servicos)
                       Card(
                         child: ListTile(
+                          leading: FotoRente(
+                            url: s.fotoUrl,
+                            altura: 52,
+                            largura: 52,
+                            raio: AppRadius.sm,
+                          ),
                           title: Text(
                             s.nome,
                             style: const TextStyle(fontWeight: FontWeight.w700),

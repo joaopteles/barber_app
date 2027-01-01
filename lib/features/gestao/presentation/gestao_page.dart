@@ -26,6 +26,7 @@ import '../../lembretes/presentation/cartao_lembretes.dart';
 import '../domain/historico.dart';
 import 'historico_page.dart';
 import 'horarios_section.dart';
+import 'onboarding_page.dart';
 
 /// Área do dono: painel do dia, link da barbearia e gestão.
 class GestaoPage extends StatefulWidget {
@@ -762,9 +763,11 @@ class _Gestao extends StatelessWidget {
       padding: paddingPagina(context),
       children: [
         const SecaoTitulo('Minha barbearia'),
+        item(Icons.storefront, 'Nome e foto', 'Como o cliente vê sua barbearia',
+            6),
         item(Icons.groups, 'Equipe e comissões',
             'Barbeiros, horários de cada um e comissão', 0),
-        item(Icons.content_cut, 'Serviços', 'Preço e duração', 1),
+        item(Icons.content_cut, 'Serviços', 'Preço, duração e foto', 1),
         item(Icons.schedule, 'Horários', 'Quando a barbearia abre · feriados',
             2),
         item(Icons.star, 'Avaliações', 'Notas dos clientes', 3),
@@ -802,6 +805,7 @@ class _SecaoGestaoPage extends StatelessWidget {
     'Avaliações',
     'Plano e dados',
     'Endereço e cancelamento',
+    'Nome e foto',
   ];
 
   @override
@@ -927,6 +931,10 @@ class _ConteudoGestaoState extends State<_ConteudoGestao> {
     return ListView(
       padding: paddingPagina(context),
       children: [
+        if (_secao == 6) ...[
+          const SecaoTitulo('Nome e foto da barbearia'),
+          _NomeFotoBarbearia(barbearia: barbearia),
+        ],
         if (_secao == 4) ...[
           const SecaoTitulo('Plano Rente'),
           PlanoRenteSection(barbearia: barbearia),
@@ -1171,8 +1179,12 @@ class _ConteudoGestaoState extends State<_ConteudoGestao> {
             for (final s in servicos)
               Card(
                 child: ListTile(
-                  leading:
-                      const Icon(Icons.content_cut, color: AppColors.ambar),
+                  leading: FotoRente(
+                    url: s.fotoUrl,
+                    altura: 48,
+                    largura: 48,
+                    raio: AppRadius.sm,
+                  ),
                   title: Text(s.nome),
                   subtitle: Text(
                     '${s.duracaoMinutos} min · ${formatarPreco(s.preco)}',
@@ -1292,6 +1304,97 @@ class _ConteudoGestaoState extends State<_ConteudoGestao> {
           ),
           const SizedBox(height: AppSpacing.xl),
         ],
+      ],
+    );
+  }
+}
+
+/// Nome e foto da barbearia em Ajustes: é o que o cliente vê
+/// na lista e na página. Também reabre o cadastro guiado.
+class _NomeFotoBarbearia extends StatefulWidget {
+  const _NomeFotoBarbearia({required this.barbearia});
+  final Barbearia barbearia;
+
+  @override
+  State<_NomeFotoBarbearia> createState() => _NomeFotoBarbeariaState();
+}
+
+class _NomeFotoBarbeariaState extends State<_NomeFotoBarbearia> {
+  late final _nome = TextEditingController(text: widget.barbearia.nome);
+  late String? _foto = widget.barbearia.capaUrl ?? widget.barbearia.fotoUrl;
+  String? _erro;
+
+  @override
+  void dispose() {
+    _nome.dispose();
+    super.dispose();
+  }
+
+  void _salvar() {
+    final nome = _nome.text.trim();
+    if (nome.length < 2) {
+      setState(() => _erro = 'Informe o nome da barbearia.');
+      return;
+    }
+    final cubit = context.read<AppCubit>();
+    cubit.repo.atualizarBarbearia(
+      widget.barbearia.copyWith(
+        nome: nome,
+        fotoUrl: _foto,
+        capaUrl: _foto,
+        limparFoto: _foto == null,
+      ),
+    );
+    cubit.recarregar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Nome e foto salvos.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _nome,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Nome da barbearia',
+            prefixIcon: Icon(Icons.storefront),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        const Text(
+          'Foto da barbearia',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SeletorFoto(
+          fotoAtual: _foto,
+          rotulo: 'foto da barbearia',
+          onMudou: (foto) => _foto = foto,
+        ),
+        if (_erro != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(_erro!, style: const TextStyle(color: AppColors.erro)),
+        ],
+        const SizedBox(height: AppSpacing.md),
+        FilledButton(
+          onPressed: _salvar,
+          child: const Text('Salvar nome e foto'),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.playlist_add_check),
+          label: const Text('Refazer cadastro guiado'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => OnboardingPage(barbeariaId: widget.barbearia.id),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
       ],
     );
   }
@@ -1489,6 +1592,7 @@ class _ModalServicoState extends State<_ModalServico> {
   );
   late final _duracao =
       TextEditingController(text: '${widget.servico.duracaoMinutos}');
+  late String? _foto = widget.servico.fotoUrl;
   String? _erro;
 
   @override
@@ -1524,6 +1628,8 @@ class _ModalServicoState extends State<_ModalServico> {
         nome: nome,
         preco: preco,
         duracaoMinutos: duracao,
+        fotoUrl: _foto,
+        limparFoto: _foto == null,
       ),
     );
   }
@@ -1572,6 +1678,22 @@ class _ModalServicoState extends State<_ModalServico> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Foto do serviço',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SeletorFoto(
+            fotoAtual: _foto,
+            rotulo: 'foto do serviço',
+            altura: 140,
+            larguraMaxima: 512,
+            onMudou: (foto) => _foto = foto,
           ),
           if (_erro != null) ...[
             const SizedBox(height: AppSpacing.sm),
@@ -2127,7 +2249,14 @@ class _SemBarbeariaPageState extends State<_SemBarbeariaPage> {
     if (nome.isEmpty) return;
     setState(() => _salvando = true);
     try {
-      await context.read<AppCubit>().criarMinhaBarbearia(nome);
+      final usuario = await context.read<AppCubit>().criarMinhaBarbearia(nome);
+      if (!mounted) return;
+      // Cadastro guiado: foto, equipe e serviços.
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => OnboardingPage(barbeariaId: usuario.barbeariaId!),
+        ),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

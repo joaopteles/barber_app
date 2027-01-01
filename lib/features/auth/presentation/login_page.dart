@@ -7,6 +7,7 @@ import '../../../core/design_system/widgets.dart';
 import '../../../core/env.dart';
 import '../../agendamento/presentation/meus_agendamentos_page.dart';
 import '../../gestao/presentation/gestao_page.dart';
+import '../../gestao/presentation/onboarding_page.dart';
 import '../domain/auth_repository.dart';
 
 /// Entrar / criar conta. No modo padrão é a conta do dono (ou
@@ -76,9 +77,7 @@ class _LoginPageState extends State<LoginPage> {
               Center(
                 child: Chip(
                   avatar: Icon(
-                    usuario.ehCliente
-                        ? Icons.person
-                        : Icons.storefront,
+                    usuario.ehCliente ? Icons.person : Icons.storefront,
                     size: 18,
                   ),
                   label: Text(
@@ -208,12 +207,9 @@ class _LoginPageState extends State<LoginPage> {
                 prefixIcon: const Icon(Icons.lock),
                 suffixIcon: IconButton(
                   icon: Icon(
-                    _senhaVisivel
-                        ? Icons.visibility_off
-                        : Icons.visibility,
+                    _senhaVisivel ? Icons.visibility_off : Icons.visibility,
                   ),
-                  tooltip:
-                      _senhaVisivel ? 'Ocultar senha' : 'Mostrar senha',
+                  tooltip: _senhaVisivel ? 'Ocultar senha' : 'Mostrar senha',
                   onPressed: () =>
                       setState(() => _senhaVisivel = !_senhaVisivel),
                 ),
@@ -345,10 +341,13 @@ class _LoginPageState extends State<LoginPage> {
     }
     setState(() => _carregando = true);
     try {
-      await context.read<AppCubit>().criarMinhaBarbearia(nome);
+      final usuario = await context.read<AppCubit>().criarMinhaBarbearia(nome);
       if (!mounted) return;
+      // Cadastro guiado: foto, equipe e serviços.
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const GestaoPage()),
+        MaterialPageRoute(
+          builder: (_) => OnboardingPage(barbeariaId: usuario.barbeariaId!),
+        ),
       );
     } catch (_) {
       if (mounted) {
@@ -452,7 +451,16 @@ class _LoginPageState extends State<LoginPage> {
         usuario = await cubit.entrar(_email.text, _senha.text);
       }
       if (!mounted) return;
-      _aposEntrar(usuario);
+      if (_criandoConta && !widget.comoCliente) {
+        // Conta nova de dono: cadastro guiado da barbearia.
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => OnboardingPage(barbeariaId: usuario.barbeariaId!),
+          ),
+        );
+      } else {
+        _aposEntrar(usuario);
+      }
     } on AuthException catch (e) {
       setState(() => _erro = e.mensagem);
     } catch (_) {

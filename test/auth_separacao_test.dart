@@ -32,7 +32,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('cliente logado em Sou barbearia cria a dele e cai no painel',
+  testWidgets('cliente logado em Sou barbeiro cria a dele e cai no cadastro guiado',
       (tester) async {
     _telaAlta(tester);
     final cubit = AppCubit(RepositorioSeed(), AuthRepositoryFake());
@@ -45,7 +45,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Criar minha barbearia'), findsOneWidget);
-    await tester.tap(find.text('SOU BARBEARIA').first);
+    await tester.tap(find.text('SOU BARBEIRO').first);
     await tester.pumpAndSettle();
 
     // Conta de cliente identificada, com caminho claro.
@@ -61,10 +61,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(cubit.state.ehDono, isTrue);
+    // Cai no cadastro guiado (nome/foto, equipe, serviços).
+    expect(find.text('Cadastrar barbearia'), findsOneWidget);
+    expect(find.textContaining('Passo 1 de 4'), findsOneWidget);
+    expect(find.text('Foto da barbearia'), findsWidgets);
+    await tester.tap(find.text('Pular e ir ao painel'));
+    await tester.pumpAndSettle();
     expect(find.text('Novo agendamento'), findsOneWidget);
   });
 
-  testWidgets('dono logado em Sou barbearia abre o painel direto',
+  testWidgets('dono logado em Sou barbeiro abre o painel direto',
       (tester) async {
     _telaAlta(tester);
     final cubit = AppCubit(RepositorioSeed(), AuthRepositoryFake());
@@ -78,19 +84,19 @@ void main() {
     await tester.pump();
 
     expect(find.text('Abrir painel'), findsOneWidget);
-    await tester.tap(find.text('SOU BARBEARIA').first);
+    await tester.tap(find.text('SOU BARBEIRO').first);
     await tester.pumpAndSettle();
     expect(find.text('Novo agendamento'), findsOneWidget);
   });
 
-  testWidgets('deslogado em Sou barbearia vê área da barbearia e entra',
+  testWidgets('deslogado em Sou barbeiro vê área da barbearia e entra',
       (tester) async {
     _telaAlta(tester);
     final cubit = AppCubit(RepositorioSeed(), AuthRepositoryFake());
     await tester.pumpWidget(_app(cubit, const HomePage()));
     await tester.pump();
 
-    await tester.tap(find.text('SOU BARBEARIA').first);
+    await tester.tap(find.text('SOU BARBEIRO').first);
     await tester.pumpAndSettle();
     expect(find.text('Área da barbearia'), findsOneWidget);
     expect(
